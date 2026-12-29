@@ -1683,7 +1683,8 @@
       <button id="btnCloseBMailFooter" class="btn-sub" type="button">닫기</button>
     </div>
   </div>
-  div id="bVictoryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bVictoryTitle">
+  <!-- 최종 클리어 모달 (A구역 클리어 신호 수신 시 자동 전환) -->
+  <div id="bVictoryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bVictoryTitle">
     <div class="modal" style="text-align:center;">
       <span class="badge" style="align-self:center;">MISSION COMPLETE</span>
       <h2 id="bVictoryTitle">영혼의 닻이 내려졌습니다</h2>
@@ -1691,6 +1692,13 @@
         <span class="clear-time-label">클리어 시간</span>
         <strong id="bClearTimeValue" class="clear-time-value">00:00</strong>
       </div>
+      <div class="verse">
+        “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
+        <cite>히브리서 6:19</cite>
+      </div>
+      <button id="btnBRestart" class="btn-primary" type="button">처음 화면으로</button>
+    </div>
+  </div>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script>
     // =========================================================================
@@ -3094,14 +3102,5 @@
       showScreen('screen-intro');
     });
   </script>
-  <!-- 최종 클리어 모달 (A구역 클리어 신호 수신 시 자동 전환) -->
-  <
-      <div class="verse">
-        “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
-        <cite>히브리서 6:19</cite>
-      </div>
-      <button id="btnBRestart" class="btn-primary" type="button">처음 화면으로</button>
-    </div>
-  </div>
 </body>
 </html>
