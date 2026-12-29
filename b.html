@@ -1645,6 +1645,14 @@
       if (target) target.classList.add('active');
       window.scrollTo({ top: 0, behavior: 'auto' });
 
+      // 화면 전환 시 메일함 표시 상태 갱신 (B-3 진입 시에만 메일 노출)
+      if (typeof renderBMailState === 'function') {
+        renderBMailState();
+        if (id === 'screen-b3' && a2Solved && !bMailRead) {
+          playMailChime();
+        }
+      }
+
       // 등대 모스부호 화면 진입 시 자동 점멸 시작, 이탈 시 즉시 정지
       if (id === 'screen-b-done') {
         startMorseBeacon(true);
@@ -2378,8 +2386,18 @@
       bMailDetail.classList.toggle('active', view === 'detail');
     }
 
+    // 현재 B-3 화면이면서 A-2가 클리어된 경우에만 메일 노출
+    function isB3Active() {
+      return document.getElementById('screen-b3')?.classList.contains('active');
+    }
+
+    function isBMailAvailable() {
+      return a2Solved && isB3Active();
+    }
+
     function renderBMailState() {
-      const hasUnread = a2Solved && !bMailRead;
+      const available = isBMailAvailable();
+      const hasUnread = available && !bMailRead;
       mailBtns.forEach((btn) => btn.classList.toggle('has-unread', hasUnread));
       mailToasts.forEach((toast) => toast.classList.toggle('show', hasUnread));
       bMailItemBtn.classList.toggle('read', bMailRead);
@@ -2394,7 +2412,7 @@
       b2StatusEls.forEach((el) => { el.textContent = b2Text; });
 
       if (bMailModal.classList.contains('open')) {
-        if (!a2Solved) setBMailView('empty');
+        if (!available) setBMailView('empty');
         else if (bMailEmpty.classList.contains('active')) setBMailView('list');
       }
     }
@@ -2420,9 +2438,24 @@
         : shuffleWords(CONFIG.DEFAULT_B_MAIL_WORDS);
       renderBMailWords();
 
-      if (!wasSolved) {
+      if (!wasSolved && isB3Active()) {
         playMailChime();
       }
+
+      if (!fromStorage) {
+        try {
+          window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify({
+            solved: true,
+            read: false,
+            solvedAt: Date.now(),
+            words: bMailWords
+          }));
+        } catch {
+          // 스토리지 제한 환경에서는 현재 탭 메모리 상태만 유지
+        }
+      }
+      renderBMailState();
+    }
 
       if (!fromStorage) {
         try {
@@ -2457,7 +2490,7 @@
     function openBMail() {
       ensureAudio();
       playTone(540, 620, 0.055, 0.07, 'triangle');
-      setBMailView(a2Solved ? 'list' : 'empty');
+      setBMailView(isBMailAvailable() ? 'list' : 'empty');
       bMailModal.classList.add('open');
     }
 
@@ -2478,7 +2511,7 @@
     });
 
     bMailItemBtn.addEventListener('click', () => {
-      if (!a2Solved) return;
+      if (!isBMailAvailable()) return;
       bMailRead = true;
       playTone(620, 700, 0.055, 0.07, 'triangle');
       renderBMailState();
