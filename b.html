@@ -1696,7 +1696,9 @@
         “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
         <cite>히브리서 6:19</cite>
       </div>
-      <button id="btnBRestart" class="btn-primary" type="button">처음 화면으로</button>
+      <p style="margin:2px 0 0; font-size:13px; color:var(--muted); word-break:keep-all;">
+  A구역에서 '처음 화면으로'를 누르면 함께 처음 화면으로 이동합니다.
+</p>
     </div>
   </div>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -1734,6 +1736,7 @@
       B2_SYNC_KEY: 'souls_anchor_b2_solved',
       TIMER_SYNC_KEY: 'souls_anchor_started_at',
       CLEAR_SYNC_KEY: 'souls_anchor_cleared',
+      RESET_SYNC_KEY: 'souls_anchor_reset',
 
       // A-2 완료 시 B구역 메일함으로 수신될 기본 단어 10개
       DEFAULT_B_MAIL_WORDS: [
@@ -2431,6 +2434,7 @@
     const TOPIC_B2 = `${TOPIC_BASE}/event/b2`;
     const TOPIC_TIMER = `${TOPIC_BASE}/event/timer`;
     const TOPIC_CLEAR = `${TOPIC_BASE}/event/clear`;
+    const TOPIC_RESET = `${TOPIC_BASE}/event/reset`;
 
     let gameStartedAt = null;
     let isGameActive = false;
@@ -2476,6 +2480,7 @@
         window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
         window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY);
         window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.RESET_SYNC_KEY);
       } catch {}
     }
 
@@ -2548,6 +2553,8 @@
       resetMailSync();
       clearStoredSyncKeys();
       try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+      publishRetained(TOPIC_RESET, null);
+      publishRetained(TOPIC_A2, null);
       publishRetained(TOPIC_A2, null);
       publishRetained(TOPIC_B2, null);
       publishRetained(TOPIC_CLEAR, null);
@@ -2693,6 +2700,7 @@
         mqttClient.subscribe(TOPIC_A2, { qos: 1 });
         mqttClient.subscribe(TOPIC_TIMER, { qos: 1 });
         mqttClient.subscribe(TOPIC_CLEAR, { qos: 1 });
+        mqttClient.subscribe(TOPIC_RESET, { qos: 1 });
         publishPresence();
         for (const [t, obj] of pendingRetained.entries()) {
           const body = obj ? JSON.stringify(obj) : '';
@@ -2788,13 +2796,27 @@
           } catch {}
           return;
         }
+        if (topic === TOPIC_RESET) {
+          if (!text) return;
+          try {
+            const data = JSON.parse(text);
+            if (data && data.reset === true && isSameSession(data.sessionId)) {
+              resetBGameToIntro();
+            }
+          } catch {}
+          return;
+        }
 
         if (topic === TOPIC_CLEAR) {
           if (!text) {
             cachedEvents.clear = null;
-            clearModalShown = false;
-            try { window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY); } catch {}
-            document.getElementById('bVictoryModal').classList.remove('open');
+            if (clearModalShown) {
+              resetBGameToIntro();
+            } else {
+              clearModalShown = false;
+              try { window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY); } catch {}
+              document.getElementById('bVictoryModal').classList.remove('open');
+            }
             return;
           }
           try {
@@ -3003,10 +3025,22 @@
         b2Sent = Boolean(e.newValue);
         renderBMailState();
       }
+      if (e.key === CONFIG.RESET_SYNC_KEY && e.newValue) {
+        try {
+          const data = JSON.parse(e.newValue);
+          if (data && data.reset === true && isSameSession(data.sessionId)) {
+            resetBGameToIntro();
+          }
+        } catch {}
+      }
       if (e.key === CONFIG.CLEAR_SYNC_KEY) {
         if (!e.newValue) {
-          clearModalShown = false;
-          document.getElementById('bVictoryModal').classList.remove('open');
+          if (clearModalShown) {
+            resetBGameToIntro();
+          } else {
+            clearModalShown = false;
+            document.getElementById('bVictoryModal').classList.remove('open');
+          }
           return;
         }
         try {
@@ -3080,7 +3114,7 @@
       renderBMailState();
     });
 
-    document.getElementById('btnBRestart').addEventListener('click', () => {
+    function resetBGameToIntro() {
       document.getElementById('bVictoryModal').classList.remove('open');
       if (typeof stopMorseBeacon === 'function') stopMorseBeacon();
       isGameActive = false;
@@ -3089,18 +3123,15 @@
       clearModalShown = false;
       cachedEvents = { a2: null, b2: null, timer: null, clear: null };
       clearStoredSyncKeys();
-      publishRetained(TOPIC_TIMER, null);
-      publishRetained(TOPIC_CLEAR, null);
-      publishRetained(TOPIC_A2, null);
-      publishRetained(TOPIC_B2, null);
       resetMailSync();
       publishPresence();
       document.body.classList.remove('power-on', 'lighthouse-on');
       resetB1Lock(false);
       resetB2Breakers(false);
       resetB3Lock(false);
+      renderLobbyState();
       showScreen('screen-intro');
-    });
+    }
   </script>
 </body>
 </html>
