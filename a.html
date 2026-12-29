@@ -2283,19 +2283,24 @@
         playSuccessChime();
         const clearedAt = Date.now();
         const elapsedMs = gameStartedAt ? Math.max(0, clearedAt - gameStartedAt) : null;
-        const payload = { cleared: true, clearedAt, elapsedMs, startedAt: gameStartedAt };
+        const payload = {
+          cleared: true,
+          clearedAt,
+          elapsedMs,
+          startedAt: gameStartedAt,
+          sessionId: currentSessionId
+        };
         try {
           window.localStorage.setItem(CONFIG.CLEAR_SYNC_KEY, JSON.stringify(payload));
         } catch {}
         publishRetained(TOPIC_CLEAR, payload);
-        setTimeout(() => openVictoryModal(elapsedMs), 400);
+        setTimeout(() => openVictoryModal(elapsedMs), 300);
       } else {
         finalInput.classList.add('input-error');
         playError();
         triggerShake(finalPanel);
       }
     }
-
     document.getElementById('finalSubmit').addEventListener('click', submitFinalWord);
     finalInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -2310,7 +2315,7 @@
     // =========================================================================
     // 실시간 연동 (MQTT over WSS + localStorage 백업) · 메일함 관리
     // =========================================================================
-    const MY_ROLE = 'A';
+   const MY_ROLE = 'A';
     const HEARTBEAT_MS = 4000;
     const PEER_TTL_MS = 13000;
     const rawRoomParam = new URLSearchParams(window.location.search).get('room') || '';
@@ -2320,7 +2325,13 @@
     const TOPIC_B2 = `${TOPIC_BASE}/event/b2`;
     const TOPIC_TIMER = `${TOPIC_BASE}/event/timer`;
     const TOPIC_CLEAR = `${TOPIC_BASE}/event/clear`;
+
     let gameStartedAt = null;
+    let isGameActive = false;
+    let currentSessionId = null;
+    let clearModalShown = false;
+    let cachedEvents = { a2: null, b2: null, timer: null, clear: null };
+    const pendingRetained = new Map();
 
     function formatElapsed(ms) {
       if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '--:--';
@@ -2332,17 +2343,101 @@
       return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
     }
 
-    function markGameStarted() {
-      if (gameStartedAt) return;
-      gameStartedAt = Date.now();
+    function isSameSession(msgSessionId) {
+      return Boolean(isGameActive && currentSessionId && msgSessionId === currentSessionId);
+    }
+
+    function myPeerInfo() {
+      return {
+        seenAt: Date.now(),
+        inGame: isGameActive,
+        sessionId: currentSessionId,
+        startedAt: gameStartedAt
+      };
+    }
+
+    function getActivePeerInGame(peerRole) {
+      prunePeers();
+      for (const info of peers[peerRole].values()) {
+        if (info && info.inGame && info.sessionId) return info;
+      }
+      return null;
+    }
+
+    function clearStoredSyncKeys() {
       try {
-        window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt));
+        window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.A2_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY);
       } catch {}
-      publishRetained(TOPIC_TIMER, { startedAt: gameStartedAt, by: MY_ROLE });
+    }
+
+    function resetLocalMailState() {
+      b2Solved = false;
+      mailRead = false;
+      a2Sent = false;
+      lastZoneBPayload = null;
+      clearStoredSyncKeys();
+      renderMailState();
+    }
+
+    function applyCachedSessionEvents() {
+      if (cachedEvents.timer && Number.isFinite(cachedEvents.timer.startedAt) && isSameSession(cachedEvents.timer.sessionId)) {
+        gameStartedAt = cachedEvents.timer.startedAt;
+        try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+      }
+      if (cachedEvents.b2 && cachedEvents.b2.solved === true && isSameSession(cachedEvents.b2.sessionId)) {
+        setB2Solved(true, true);
+      }
+    }
+
+    function maybeAdoptPeerSession(peerRole, peerInfo) {
+      if (!isGameActive || !peerInfo || !peerInfo.inGame || !peerInfo.sessionId) return;
+      if (peerInfo.sessionId === currentSessionId) return;
+      const peerStart = Number.isFinite(peerInfo.startedAt) ? peerInfo.startedAt : Infinity;
+      const myStart = Number.isFinite(gameStartedAt) ? gameStartedAt : Infinity;
+      const peerWins = peerStart < myStart || (peerStart === myStart && peerRole < MY_ROLE);
+      if (!peerWins) return;
+
+      currentSessionId = peerInfo.sessionId;
+      gameStartedAt = Number.isFinite(peerInfo.startedAt) ? peerInfo.startedAt : gameStartedAt;
+      try {
+        if (gameStartedAt) window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt));
+      } catch {}
+      publishPresence();
+      applyCachedSessionEvents();
+    }
+
+    function markGameStarted() {
+      const peerInfo = getActivePeerInGame('B');
+      isGameActive = true;
+      clearModalShown = false;
+
+      if (peerInfo && peerInfo.sessionId) {
+        currentSessionId = peerInfo.sessionId;
+        gameStartedAt = Number.isFinite(peerInfo.startedAt) ? peerInfo.startedAt : Date.now();
+        try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+        publishPresence();
+        applyCachedSessionEvents();
+        return;
+      }
+
+      currentSessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      gameStartedAt = Date.now();
+      cachedEvents = { a2: null, b2: null, timer: null, clear: null };
+      resetLocalMailState();
+      try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+      publishRetained(TOPIC_A2, null);
+      publishRetained(TOPIC_B2, null);
+      publishRetained(TOPIC_CLEAR, null);
+      publishRetained(TOPIC_TIMER, { sessionId: currentSessionId, startedAt: gameStartedAt, by: MY_ROLE });
+      publishPresence();
     }
 
     function resetTimerAndClear() {
       gameStartedAt = null;
+      clearModalShown = false;
       try {
         window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY);
         window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY);
@@ -2352,10 +2447,13 @@
     }
 
     function openVictoryModal(elapsedMs) {
+      if (clearModalShown) return;
+      clearModalShown = true;
       const el = document.getElementById('clearTimeValue');
       if (el) el.textContent = formatElapsed(elapsedMs);
       document.getElementById('victoryModal').classList.add('open');
     }
+
     const CLIENT_ID = `${MY_ROLE}-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
     const MY_PRESENCE_TOPIC = `${TOPIC_BASE}/presence/${MY_ROLE}/${CLIENT_ID}`;
 
@@ -2374,12 +2472,13 @@
     function prunePeers() {
       const now = Date.now();
       ['A', 'B'].forEach((role) => {
-        for (const [id, seenAt] of peers[role].entries()) {
+        for (const [id, info] of peers[role].entries()) {
           if (id === CLIENT_ID && brokerConnected) continue;
+          const seenAt = info && typeof info === 'object' ? info.seenAt : info;
           if (now - seenAt > PEER_TTL_MS) peers[role].delete(id);
         }
       });
-      if (brokerConnected) peers[MY_ROLE].set(CLIENT_ID, now);
+      if (brokerConnected) peers[MY_ROLE].set(CLIENT_ID, myPeerInfo());
     }
 
     function canStartGame() {
@@ -2425,7 +2524,15 @@
       if (!mqttClient || !mqttClient.connected) return;
       mqttClient.publish(
         MY_PRESENCE_TOPIC,
-        JSON.stringify({ online: true, role: MY_ROLE, id: CLIENT_ID, hb: Date.now() }),
+        JSON.stringify({
+          online: true,
+          role: MY_ROLE,
+          id: CLIENT_ID,
+          hb: Date.now(),
+          inGame: isGameActive,
+          sessionId: currentSessionId,
+          startedAt: gameStartedAt
+        }),
         { qos: 0, retain: true }
       );
     }
@@ -2434,13 +2541,15 @@
       if (!mqttClient || !mqttClient.connected) return;
       try {
         mqttClient.publish(MY_PRESENCE_TOPIC, '', { qos: 0, retain: true });
-      } catch {
-        // 종료 시점 예외 무시
-      }
+      } catch {}
     }
 
     function publishRetained(topic, payloadObj) {
-      if (!mqttClient || !mqttClient.connected) return;
+      if (!mqttClient || !mqttClient.connected) {
+        pendingRetained.set(topic, payloadObj);
+        return;
+      }
+      pendingRetained.delete(topic);
       const body = payloadObj ? JSON.stringify(payloadObj) : '';
       mqttClient.publish(topic, body, { qos: 1, retain: true });
     }
@@ -2467,12 +2576,17 @@
 
       mqttClient.on('connect', () => {
         brokerConnected = true;
-        peers[MY_ROLE].set(CLIENT_ID, Date.now());
+        peers[MY_ROLE].set(CLIENT_ID, myPeerInfo());
         mqttClient.subscribe(`${TOPIC_BASE}/presence/+/+`, { qos: 0 });
         mqttClient.subscribe(TOPIC_B2, { qos: 1 });
         mqttClient.subscribe(TOPIC_TIMER, { qos: 1 });
         mqttClient.subscribe(TOPIC_CLEAR, { qos: 1 });
         publishPresence();
+        for (const [t, obj] of pendingRetained.entries()) {
+          const body = obj ? JSON.stringify(obj) : '';
+          mqttClient.publish(t, body, { qos: 1, retain: true });
+        }
+        pendingRetained.clear();
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(publishPresence, HEARTBEAT_MS);
         renderLobbyState();
@@ -2506,10 +2620,17 @@
           } else {
             try {
               const data = JSON.parse(text);
-              if (data && data.online) peers[role].set(peerId, Date.now());
-            } catch {
-              // 잘못된 패킷 무시
-            }
+              if (data && data.online) {
+                const info = {
+                  seenAt: Date.now(),
+                  inGame: Boolean(data.inGame),
+                  sessionId: typeof data.sessionId === 'string' ? data.sessionId : null,
+                  startedAt: Number.isFinite(data.startedAt) ? data.startedAt : null
+                };
+                peers[role].set(peerId, info);
+                if (role !== MY_ROLE) maybeAdoptPeerSession(role, info);
+              }
+            } catch {}
           }
           renderLobbyState();
           return;
@@ -2517,20 +2638,23 @@
 
         if (topic === TOPIC_B2) {
           if (!text) {
+            cachedEvents.b2 = null;
             setB2Solved(false, true);
             return;
           }
           try {
             const data = JSON.parse(text);
-            if (data && data.solved === true) setB2Solved(true, true);
-          } catch {
-            // 무시
-          }
+            if (data && data.solved === true) {
+              cachedEvents.b2 = data;
+              if (isSameSession(data.sessionId)) setB2Solved(true, true);
+            }
+          } catch {}
+          return;
         }
-      });
 
-      if (topic === TOPIC_TIMER) {
+        if (topic === TOPIC_TIMER) {
           if (!text) {
+            cachedEvents.timer = null;
             gameStartedAt = null;
             try { window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY); } catch {}
             return;
@@ -2538,17 +2662,23 @@
           try {
             const data = JSON.parse(text);
             if (data && Number.isFinite(data.startedAt)) {
-              gameStartedAt = data.startedAt;
-              try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+              cachedEvents.timer = data;
+              if (isSameSession(data.sessionId)) {
+                gameStartedAt = data.startedAt;
+                try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+              }
             }
           } catch {}
           return;
         }
 
         if (topic === TOPIC_CLEAR && !text) {
+          cachedEvents.clear = null;
+          clearModalShown = false;
           try { window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY); } catch {}
           document.getElementById('victoryModal').classList.remove('open');
         }
+      });
 
       window.addEventListener('pagehide', clearMyPresence);
       window.addEventListener('beforeunload', clearMyPresence);
@@ -2582,38 +2712,32 @@
       return copy;
     }
 
-    function readStoredB2() {
-      try {
-        return window.localStorage.getItem(CONFIG.B2_SYNC_KEY) === 'true';
-      } catch {
-        return false;
-      }
-    }
-
     function writeStoredB2(solved) {
       try {
-        if (solved) window.localStorage.setItem(CONFIG.B2_SYNC_KEY, 'true');
-        else window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
-      } catch {
-        // 무시
-      }
+        if (solved) {
+          window.localStorage.setItem(
+            CONFIG.B2_SYNC_KEY,
+            JSON.stringify({ solved: true, sessionId: currentSessionId, solvedAt: Date.now() })
+          );
+        } else {
+          window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
+        }
+      } catch {}
     }
 
-    // A-2 완료 시 B구역 메일함으로 섞인 단어 10개 전송
     function sendZoneBMail() {
       const payload = {
         solved: true,
         read: false,
         solvedAt: Date.now(),
+        sessionId: currentSessionId,
         words: shuffleWords(CONFIG.B_MAIL_WORDS)
       };
       a2Sent = true;
       lastZoneBPayload = payload;
       try {
         window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify(payload));
-      } catch {
-        // 무시
-      }
+      } catch {}
       publishRetained(TOPIC_A2, payload);
       renderMailState();
     }
@@ -2623,9 +2747,7 @@
       lastZoneBPayload = null;
       try {
         window.localStorage.removeItem(CONFIG.A2_SYNC_KEY);
-      } catch {
-        // 무시
-      }
+      } catch {}
       publishRetained(TOPIC_A2, null);
       renderMailState();
     }
@@ -2675,7 +2797,10 @@
 
       writeStoredB2(b2Solved);
       if (!fromRemote) {
-        publishRetained(TOPIC_B2, b2Solved ? { solved: true, solvedAt: Date.now() } : null);
+        publishRetained(
+          TOPIC_B2,
+          b2Solved ? { solved: true, solvedAt: Date.now(), sessionId: currentSessionId } : null
+        );
       }
       renderMailState();
     }
@@ -2728,10 +2853,18 @@
       if (e.target === mailModal) closeMailModal();
     });
 
-    // 같은 기기 다른 탭 백업 연동
     window.addEventListener('storage', (e) => {
       if (e.key === CONFIG.B2_SYNC_KEY) {
-        setB2Solved(e.newValue === 'true', true);
+        if (!e.newValue) {
+          setB2Solved(false, true);
+          return;
+        }
+        try {
+          const data = JSON.parse(e.newValue);
+          if (data && data.solved === true && isSameSession(data.sessionId)) {
+            setB2Solved(true, true);
+          }
+        } catch {}
       }
       if (e.key === CONFIG.A2_SYNC_KEY) {
         a2Sent = Boolean(e.newValue);
@@ -2739,21 +2872,8 @@
       }
     });
 
-    try {
-      if (readStoredB2()) b2Solved = true;
-      const savedA2 = window.localStorage.getItem(CONFIG.A2_SYNC_KEY);
-      if (savedA2) {
-        lastZoneBPayload = JSON.parse(savedA2);
-        a2Sent = Boolean(lastZoneBPayload && lastZoneBPayload.solved);
-      }
-    } catch {
-      // 무시
-    }
+    clearStoredSyncKeys();
     renderMailState();
-    try {
-      const savedStart = Number(window.localStorage.getItem(CONFIG.TIMER_SYNC_KEY));
-      if (Number.isFinite(savedStart) && savedStart > 0) gameStartedAt = savedStart;
-    } catch {}
     renderLobbyState();
     initRealtimeSync();
 
@@ -2802,12 +2922,16 @@
     // =========================================================================
     // 처음부터 다시 테스트
     // =========================================================================
-    document.getElementById('btnRestart').addEventListener('click', () => {
+   document.getElementById('btnRestart').addEventListener('click', () => {
       document.getElementById('victoryModal').classList.remove('open');
+      isGameActive = false;
+      currentSessionId = null;
+      cachedEvents = { a2: null, b2: null, timer: null, clear: null };
       closeMailModal();
       setB2Solved(false);
       resetZoneBMail();
       resetTimerAndClear();
+      publishPresence();
       a1Input = []; a1Locked = false; lockDial.classList.remove('unlocked'); a1Status.textContent = ''; a1Status.className = 'status-msg'; renderA1();
       a2Input = ''; a2Locked = false; a2Status.textContent = ''; a2Status.className = 'status-msg'; renderA2();
       a3Input = []; a3Locked = false; a3Status.textContent = ''; a3Status.className = 'status-msg';
