@@ -1,0 +1,2490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>영혼의 닻 · A구역</title>
+  <style>
+    /* =========================================================================
+       0. 디자인 토큰 및 기본 레이아웃
+       ========================================================================= */
+    :root {
+      --bg-deep: #050c17;
+      --bg-mid: #0a192e;
+      --card: rgba(11, 24, 44, 0.88);
+      --line: rgba(212, 175, 55, 0.32);
+      --gold: #d4af37;
+      --gold-bright: #f2d57e;
+      --text: #eef3f8;
+      --muted: #9eb0c6;
+      --danger: #e26464;
+      --ok: #5cc9a0;
+      --key-bg: linear-gradient(180deg, #1b2f4d 0%, #101f36 100%);
+      --key-border: rgba(190, 210, 235, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(36, 72, 118, 0.44), transparent 55%),
+        linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 78%);
+      overflow-x: hidden;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      opacity: 0.45;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 20px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .screen.active {
+      display: flex;
+      animation: fadeUp 0.35s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .shake {
+      animation: shake 0.35s ease;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px 18px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold-bright);
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 999px;
+      padding: 5px 12px;
+      align-self: center;
+    }
+
+    .emblem {
+      width: 68px;
+      height: 68px;
+      margin: 4px auto 6px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.03));
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      color: var(--gold-bright);
+    }
+
+    h1,
+    h2 {
+      margin: 0;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #f8fbff;
+    }
+
+    h2 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #f6f9fd;
+    }
+
+    .story {
+      margin: 12px 0 0;
+      font-size: 15px;
+      line-height: 1.72;
+      color: #d6e1ee;
+      word-break: keep-all;
+      text-align: left;
+    }
+
+    .stage-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prompt-card {
+      background: rgba(6, 14, 26, 0.68);
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      border-radius: 14px;
+      padding: 15px 16px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.5;
+      color: var(--gold-bright);
+      word-break: keep-all;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 18px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #0b1320;
+      background: linear-gradient(135deg, #f3d782 0%, #c89d2c 100%);
+      box-shadow: 0 8px 20px rgba(212, 175, 55, 0.25);
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+      filter: brightness(0.95);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-sub {
+      border: 1px solid rgba(180, 200, 224, 0.26);
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #dce7f5;
+      background: rgba(19, 36, 61, 0.8);
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-sub:active {
+      transform: scale(0.97);
+      filter: brightness(1.1);
+    }
+
+    .status-msg {
+      min-height: 22px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .status-msg.err { color: var(--danger); }
+    .status-msg.ok { color: var(--ok); }
+
+    /* =========================================================================
+       1. A-1 · 항로 개척 (방향 자물쇠)
+       ========================================================================= */
+    .chip-box {
+      min-height: 54px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(4, 10, 20, 0.72);
+      border: 1px solid rgba(190, 210, 235, 0.18);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .chip {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      background: rgba(212, 175, 55, 0.14);
+      border: 1px solid rgba(212, 175, 55, 0.42);
+    }
+
+    .chip.empty-hint {
+      border: none;
+      background: transparent;
+      color: #6f849d;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .lock-dial-wrap {
+      display: grid;
+      place-items: center;
+      padding: 8px 0 4px;
+      touch-action: none;
+    }
+
+    .lock-dial {
+      position: relative;
+      width: 226px;
+      height: 226px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #273e5c 0%, #101f35 64%, #091321 100%);
+      border: 3px solid var(--gold);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(212, 175, 55, 0.16);
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      align-items: center;
+      justify-items: center;
+      padding: 16px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .lock-dial.unlocked {
+      border-color: var(--ok);
+      box-shadow: 0 0 28px rgba(92, 201, 160, 0.45), inset 0 0 22px rgba(92, 201, 160, 0.22);
+    }
+
+    .dpad-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: rgba(12, 25, 44, 0.92);
+      color: var(--gold-bright);
+      font-size: 24px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .dpad-btn:active {
+      transform: scale(0.91);
+      background: rgba(212, 175, 55, 0.22);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-center {
+      grid-column: 2;
+      grid-row: 2;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #f3d782, #8e6c1c);
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
+    }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 3; }
+
+    /* =========================================================================
+       2. A-2 · 현재 위치 확인 (일반 키패드 + 나침반 회전 숫자 4)
+       ========================================================================= */
+    .code-display {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 4px 0 2px;
+    }
+
+    .code-slot {
+      width: 52px;
+      height: 58px;
+      border-radius: 13px;
+      background: rgba(4, 10, 20, 0.78);
+      border: 1px solid rgba(190, 210, 235, 0.24);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 800;
+      color: #f6f9fd;
+    }
+
+    .code-slot.filled {
+      border-color: rgba(212, 175, 55, 0.65);
+      color: var(--gold-bright);
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .key-btn {
+      height: 62px;
+      border-radius: 14px;
+      border: 1px solid var(--key-border);
+      background: var(--key-bg);
+      color: #f3f7fc;
+      font-size: 23px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .key-btn:active {
+      transform: scale(0.95);
+      filter: brightness(1.16);
+    }
+
+    .key-btn.action {
+      font-size: 14px;
+      font-weight: 700;
+      color: #c7d5e7;
+    }
+
+    .key-btn.confirm {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0b1320;
+      background: linear-gradient(135deg, #f3d782 0%, #c89d2c 100%);
+      border-color: rgba(242, 213, 126, 0.6);
+    }
+
+    /* 숫자 4는 다른 버튼과 외형이 동일하며 내부 글자만 나침반처럼 회전 */
+    #digitFour {
+      display: inline-block;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    details.sensor-drawer {
+      margin-top: 6px;
+      border-radius: 12px;
+      border: 1px solid rgba(180, 200, 224, 0.2);
+      background: rgba(5, 13, 24, 0.66);
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    details.sensor-drawer summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #c6d6ea;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.sensor-drawer summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .drawer-body {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sensor-readout {
+      font-size: 12px;
+      color: #c9d8eb;
+      text-align: center;
+    }
+
+    .snap-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .snap-row button {
+      border: 1px solid rgba(180, 200, 224, 0.25);
+      background: rgba(19, 36, 61, 0.8);
+      color: #dce7f5;
+      border-radius: 8px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .snap-row button:active {
+      transform: scale(0.96);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--gold);
+    }
+
+    /* =========================================================================
+       3. A-3 · 응답의 선율 (블라인드 피아노)
+       ========================================================================= */
+    .piano-frame {
+      position: relative;
+      background: #080d14;
+      border: 2px solid rgba(212, 175, 55, 0.45);
+      border-radius: 14px;
+      padding: 8px 6px 10px;
+      box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.75);
+    }
+
+    .piano {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 204px;
+      gap: 2px;
+      touch-action: none;
+    }
+
+    .white-key {
+      flex: 1;
+      height: 100%;
+      border: 1px solid #9aa4b2;
+      border-top: none;
+      border-radius: 0 0 9px 9px;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 72%, #d8e0ea 100%);
+      color: #162235;
+      cursor: pointer;
+      padding: 0;
+      box-shadow: 0 4px 0 #7b8796;
+      transition: transform 0.05s ease, background 0.05s ease;
+    }
+
+    .white-key.pressed,
+    .white-key:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7b8796;
+      background: linear-gradient(180deg, #fff5d1 0%, #f3d782 100%);
+    }
+
+    .black-key {
+      position: absolute;
+      top: 0;
+      width: 7.8%;
+      height: 58%;
+      z-index: 3;
+      border: 1px solid #04070b;
+      border-top: none;
+      border-radius: 0 0 7px 7px;
+      background: linear-gradient(180deg, #323c4a 0%, #151b24 75%, #0b0e14 100%);
+      box-shadow: 0 4px 0 #05070a, inset 0 1px 2px rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.05s ease;
+    }
+
+    .black-key.pressed,
+    .black-key:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #05070a;
+      background: linear-gradient(180deg, #5c4b1c 0%, #2b220a 100%);
+    }
+
+    /* =========================================================================
+       4. 최종 영어 입력 칸 (문구 없음)
+       ========================================================================= */
+    .final-input {
+      width: 100%;
+      height: 66px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(212, 175, 55, 0.45);
+      background: rgba(4, 10, 20, 0.82);
+      color: var(--gold-bright);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      text-align: center;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .final-input:focus {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+    }
+
+    .final-input.input-error {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(226, 100, 100, 0.22);
+    }
+
+    /* =========================================================================
+       5. 공통 모달 & A-3 메일함
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 7, 14, 0.8);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: linear-gradient(180deg, #10233d 0%, #091526 100%);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .verse {
+      font-size: 14px;
+      line-height: 1.7;
+      color: #dce7f5;
+      background: rgba(212, 175, 55, 0.09);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+      word-break: keep-all;
+    }
+
+    .verse cite {
+      display: block;
+      margin-top: 6px;
+      font-style: normal;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .stage-header.has-mail {
+      position: relative;
+      padding: 0 56px;
+      min-height: 52px;
+      justify-content: center;
+    }
+
+    .mail-btn {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      background: rgba(11, 24, 44, 0.9);
+      color: var(--gold-bright);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mail-btn:active {
+      transform: translateY(-50%) scale(0.94);
+    }
+
+    .mail-btn.has-unread {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 18px rgba(212, 175, 55, 0.42);
+    }
+
+    .mail-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-mid);
+      animation: mailPulse 1.5s ease-in-out infinite;
+    }
+
+    .mail-btn.has-unread .mail-badge {
+      display: flex;
+    }
+
+    @keyframes mailPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+
+    .mail-toast {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.22) 0%, rgba(16, 35, 61, 0.94) 100%);
+      border: 1px solid rgba(242, 213, 126, 0.65);
+      color: #fef3c7;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      animation: fadeUp 0.28s ease;
+    }
+
+    .mail-toast.show {
+      display: flex;
+    }
+
+    .mail-toast-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mail-toast-action {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+
+    .mail-modal {
+      text-align: left;
+      max-width: 430px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      padding: 20px 14px;
+      gap: 12px;
+    }
+
+    .mail-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .mail-modal-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin: 0;
+    }
+
+    .mail-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(180, 200, 224, 0.26);
+      background: rgba(19, 36, 61, 0.8);
+      color: var(--text);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .mail-view {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mail-view.active {
+      display: flex;
+    }
+
+    .mail-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 36px 12px;
+      text-align: center;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .mail-item-btn {
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(180, 200, 224, 0.22);
+      background: rgba(8, 19, 36, 0.78);
+      border-radius: 13px;
+      padding: 13px 14px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .mail-item-btn.unread {
+      border-color: rgba(242, 213, 126, 0.65);
+      background: rgba(212, 175, 55, 0.1);
+    }
+
+    .mail-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .mail-new-pill {
+      display: none;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .mail-item-btn.unread .mail-new-pill {
+      display: inline-block;
+    }
+
+    .mail-item-subject {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .mail-item-preview {
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .mail-detail-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12.5px;
+      color: var(--muted);
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .mail-detail-meta strong {
+      font-size: 15.5px;
+      color: var(--gold-bright);
+    }
+
+    .mail-back-btn {
+      align-self: flex-start;
+      border: 1px solid rgba(180, 200, 224, 0.24);
+      background: rgba(19, 36, 61, 0.78);
+      color: #dce7f5;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* B-2에서 수신한 악보 카드 (종이 악보 스타일 + 확대 토글) */
+    .sheet-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sheet-zoom-btn {
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      background: rgba(212, 175, 55, 0.14);
+      color: var(--gold-bright);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sheet-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 12px;
+      background: #fdfaf2;
+      border: 1px solid rgba(212, 175, 55, 0.48);
+      box-shadow: inset 0 1px 6px rgba(15, 23, 42, 0.08);
+      padding: 8px 6px 10px;
+    }
+
+    .sheet-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      transition: width 0.2s ease;
+    }
+
+    .sheet-scroll.zoomed .sheet-svg {
+      width: 680px;
+      max-width: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- 1. 작전 개요 -->
+    <section id="screen-intro" class="screen active">
+      <div class="panel" style="display:flex; flex-direction:column; gap:14px;">
+        <span class="badge">ZONE A · 항해하는 배</span>
+        <div class="emblem" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="3"></circle>
+            <line x1="12" y1="8" x2="12" y2="21"></line>
+            <path d="M5 12H2a10 10 0 0 0 20 0h-3"></path>
+          </svg>
+        </div>
+        <h1>영혼의 닻</h1>
+        <p class="story">
+          거친 폭풍우가 몰아치며 사방이 칠흑 같은 어둠에 잠겼고, 저 멀리 바다를 지켜 주던 등대마저 불빛을 잃었습니다.
+          여러분은 방향을 잃고 흔들리는 배의 선원들입니다. 선실에 남겨진 말씀 해도를 의지해 항로를 개척하고,
+          사방의 단서와 신호를 따라 나아가 마침내 견고한 소망 위에 영혼의 닻을 내리세요.
+        </p>
+        <button id="btnStart" class="btn-primary" type="button">진행</button>
+      </div>
+    </section>
+
+    <!-- 2. A-1 항로 개척 (방향 자물쇠) -->
+    <section id="screen-a1" class="screen">
+      <div class="stage-header has-mail">
+        <span class="badge">ZONE A</span>
+        <h2>A-1 · 항로 개척</h2>
+        <button class="mail-btn js-open-mail" type="button" aria-label="메일함 열기">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span class="mail-badge">1</span>
+        </button>
+      </div>
+
+      <!-- B-2 완료 시 노출되는 도착 알림 배너 -->
+      <div class="mail-toast js-open-mail" role="button" tabindex="0">
+        <div class="mail-toast-left">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f2d57e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span>메일이 도착했습니다</span>
+        </div>
+        <span class="mail-toast-action">열기 ›</span>
+      </div>
+
+      <div class="panel" id="a1Panel" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="a1Chips" class="chip-box">
+          <span class="chip empty-hint">방향 입력 대기 중</span>
+        </div>
+
+        <div class="lock-dial-wrap">
+          <div id="lockDial" class="lock-dial" aria-label="방향 자물쇠">
+            <button class="dpad-btn dpad-up" data-dir="U" type="button" aria-label="위">↑</button>
+            <button class="dpad-btn dpad-left" data-dir="L" type="button" aria-label="왼쪽">←</button>
+            <div class="dpad-center" aria-hidden="true"></div>
+            <button class="dpad-btn dpad-right" data-dir="R" type="button" aria-label="오른쪽">→</button>
+            <button class="dpad-btn dpad-down" data-dir="D" type="button" aria-label="아래">↓</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="a1Undo" class="btn-sub" type="button">지우기</button>
+          <button id="a1Reset" class="btn-sub" type="button">초기화</button>
+        </div>
+        <button id="a1Submit" class="btn-primary" type="button">해제 확인</button>
+        <div id="a1Status" class="status-msg"></div>
+      </div>
+    </section>
+
+    <!-- 3. A-2 현재 위치 확인 (일반 키패드 + 나침반 회전 숫자 4) -->
+    <section id="screen-a2" class="screen">
+      <div class="stage-header has-mail">
+        <span class="badge">ZONE A</span>
+        <h2>A-2 · 현재 위치 확인</h2>
+        <button class="mail-btn js-open-mail" type="button" aria-label="메일함 열기">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span class="mail-badge">1</span>
+        </button>
+      </div>
+
+      <!-- B-2 완료 시 노출되는 도착 알림 배너 -->
+      <div class="mail-toast js-open-mail" role="button" tabindex="0">
+        <div class="mail-toast-left">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f2d57e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span>메일이 도착했습니다</span>
+        </div>
+        <span class="mail-toast-action">열기 ›</span>
+      </div>
+
+      <div class="panel" id="a2Panel" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="a2Prompt" class="prompt-card"></div>
+
+        <div id="a2Slots" class="code-display">
+          <div class="code-slot"></div>
+          <div class="code-slot"></div>
+          <div class="code-slot"></div>
+          <div class="code-slot"></div>
+        </div>
+
+        <div class="keypad">
+          <button class="key-btn" data-num="1" type="button">1</button>
+          <button class="key-btn" data-num="2" type="button">2</button>
+          <button class="key-btn" data-num="3" type="button">3</button>
+          <button class="key-btn" data-num="4" type="button" aria-label="4"><span id="digitFour">4</span></button>
+          <button class="key-btn" data-num="5" type="button">5</button>
+          <button class="key-btn" data-num="6" type="button">6</button>
+          <button class="key-btn" data-num="7" type="button">7</button>
+          <button class="key-btn" data-num="8" type="button">8</button>
+          <button class="key-btn" data-num="9" type="button">9</button>
+          <button id="a2Undo" class="key-btn action" type="button">지우기</button>
+          <button class="key-btn" data-num="0" type="button">0</button>
+          <button id="a2Submit" class="key-btn confirm" type="button">확인</button>
+        </div>
+
+        <div id="a2Status" class="status-msg"></div>
+
+        <details class="sensor-drawer">
+          <summary><span>센서 · 테스트</span><span>▾</span></summary>
+          <div class="drawer-body">
+            <div id="compassReadout" class="sensor-readout">방위각: 0° (수동 대기)</div>
+            <div class="btn-row">
+              <button id="btnEnableCompass" class="btn-sub" type="button">나침반 센서 켜기</button>
+              <button id="btnCalibrateNorth" class="btn-sub" type="button">현재 방향 영점</button>
+            </div>
+            <input id="manualHeading" type="range" min="0" max="360" value="0" aria-label="수동 방위각 테스트" />
+            <div class="snap-row">
+              <button data-snap="0" type="button">북 0°</button>
+              <button data-snap="90" type="button">동 90°</button>
+              <button data-snap="180" type="button">남 180°</button>
+              <button data-snap="270" type="button">서 270°</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 4. A-3 응답의 선율 (블라인드 피아노 + 우측 상단 메일함) -->
+    <section id="screen-a3" class="screen">
+      <div class="stage-header has-mail">
+        <span class="badge">ZONE A · 협력</span>
+        <h2>A-3 · 응답의 선율</h2>
+        <button id="btnMailbox" class="mail-btn js-open-mail" type="button" aria-label="메일함 열기">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span class="mail-badge">1</span>
+        </button>
+      </div>
+
+      <!-- B-2 완료 시 노출되는 도착 알림 배너 -->
+      <div id="mailToast" class="mail-toast js-open-mail" role="button" tabindex="0">
+        <div class="mail-toast-left">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f2d57e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span>메일이 도착했습니다</span>
+        </div>
+        <span class="mail-toast-action">열기 ›</span>
+      </div>
+
+      <div class="panel" id="a3Panel" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="a3Prompt" class="prompt-card">우리는 무얼 해야 하는가</div>
+
+        <div class="piano-frame">
+          <div class="piano" id="pianoBoard">
+            <!-- 흰 건반 8개 (계이름 미표시 블라인드 건반) -->
+            <button class="white-key" data-note="도" data-freq="261.63" type="button" aria-label="건반 1"></button>
+            <button class="white-key" data-note="레" data-freq="293.66" type="button" aria-label="건반 2"></button>
+            <button class="white-key" data-note="미" data-freq="329.63" type="button" aria-label="건반 3"></button>
+            <button class="white-key" data-note="파" data-freq="349.23" type="button" aria-label="건반 4"></button>
+            <button class="white-key" data-note="솔" data-freq="392.00" type="button" aria-label="건반 5"></button>
+            <button class="white-key" data-note="라" data-freq="440.00" type="button" aria-label="건반 6"></button>
+            <button class="white-key" data-note="시" data-freq="493.88" type="button" aria-label="건반 7"></button>
+            <button class="white-key" data-note="도" data-freq="523.25" type="button" aria-label="건반 8"></button>
+
+            <!-- 검은 건반 5개 -->
+            <button class="black-key" data-note="도#" data-freq="277.18" style="left: calc(12.5% - 3.9%);" type="button" aria-label="반음 건반 1"></button>
+            <button class="black-key" data-note="레#" data-freq="311.13" style="left: calc(25.0% - 3.9%);" type="button" aria-label="반음 건반 2"></button>
+            <button class="black-key" data-note="파#" data-freq="369.99" style="left: calc(50.0% - 3.9%);" type="button" aria-label="반음 건반 3"></button>
+            <button class="black-key" data-note="솔#" data-freq="415.30" style="left: calc(62.5% - 3.9%);" type="button" aria-label="반음 건반 4"></button>
+            <button class="black-key" data-note="라#" data-freq="466.16" style="left: calc(75.0% - 3.9%);" type="button" aria-label="반음 건반 5"></button>
+          </div>
+        </div>
+
+        <button id="a3Reset" class="btn-sub" type="button" style="width:100%;">초기화</button>
+        <button id="a3Submit" class="btn-primary" type="button">연주 확인</button>
+        <div id="a3Status" class="status-msg"></div>
+
+        <!-- B-2 연동 상태 확인 및 테스트 패널 -->
+        <details class="sensor-drawer" id="b2TestDrawer">
+          <summary><span>연동 · 테스트</span><span>▾</span></summary>
+          <div class="drawer-body">
+            <div id="b2StatusReadout" class="sensor-readout">B-2 → A 메일함: 대기 중 (악보 미수신)</div>
+            <div id="a2SentReadout" class="sensor-readout">A-2 → B 메일함: 대기 중 (단어 미전송)</div>
+            <div class="btn-row">
+              <button id="btnSimulateB2" class="btn-sub" type="button">B-2 완료 (악보 수신)</button>
+              <button id="btnResetB2" class="btn-sub" type="button">메일함 초기화</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 5. 최종 영어 입력 칸 (문구 없음) -->
+    <section id="screen-final" class="screen">
+      <div class="panel" id="finalPanel" style="display:flex; flex-direction:column; gap:14px;">
+        <input
+          id="finalInput"
+          class="final-input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder=""
+          aria-label="영어 암호 입력"
+        />
+        <button id="finalSubmit" class="btn-primary" type="button">확인</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 최종 엔딩 모달 -->
+  <div id="victoryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <div class="modal">
+      <span class="badge" style="align-self:center;">MISSION COMPLETE</span>
+      <h2 id="victoryTitle">영혼의 닻이 내려졌습니다</h2>
+      <div class="verse">
+        “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
+        <cite>히브리서 6:19</cite>
+      </div>
+      <button id="btnRestart" class="btn-primary" type="button">처음 화면으로</button>
+    </div>
+  </div>
+
+  <!-- A-3 메일함 모달 -->
+  <div id="mailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mailModalTitle">
+    <div class="modal mail-modal">
+      <div class="mail-modal-head">
+        <h2 id="mailModalTitle" class="mail-modal-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+          <span>메일함</span>
+        </h2>
+        <button id="btnCloseMail" class="mail-close-btn" type="button" aria-label="메일함 닫기">×</button>
+      </div>
+
+      <!-- 1) B-2 완료 전 빈 메일함 화면 -->
+      <div id="mailEmptyView" class="mail-view active">
+        <div class="mail-empty">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:0.55;">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+            <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+          </svg>
+          <span>도착한 메일이 없습니다.</span>
+        </div>
+      </div>
+
+      <!-- 2) B-2 완료 후 메일 목록 화면 -->
+      <div id="mailListView" class="mail-view">
+        <button id="mailItemBtn" class="mail-item-btn unread" type="button">
+          <div class="mail-item-top">
+            <span>발신: 등대지기 · B구역</span>
+            <span class="mail-new-pill">NEW</span>
+          </div>
+          <div class="mail-item-subject">메일이 도착했습니다</div>
+          <div class="mail-item-preview">눌러서 악보를 확인하세요.</div>
+        </button>
+      </div>
+
+      <!-- 3) 메일 본문 화면 (B-2 완료 시 수신한 찬송가 악보) -->
+      <div id="mailDetailView" class="mail-view">
+        <button id="btnMailBack" class="mail-back-btn" type="button">← 목록으로</button>
+        <div class="mail-detail-meta">
+          <strong>메일이 도착했습니다</strong>
+          <span>발신: 등대지기 · B구역</span>
+        </div>
+        <div class="sheet-toolbar">
+          <span>악보를 확인해 건반으로 연주하세요</span>
+          <button id="btnSheetZoom" class="sheet-zoom-btn" type="button">크게 보기</button>
+        </div>
+        <div id="sheetScroll" class="sheet-scroll">
+          <!-- 새찬송가 502장 '빛의 사자들이여' 전체 악보 (G장조 4/4, 1~4절 + 후렴, 계이름 미표기 벡터 SVG) -->
+          <svg class="sheet-svg" viewBox="0 0 460 524" role="img" aria-label="빛의 사자들이여 새찬송가 502장 전체 악보">
+            <text x="230" y="24" text-anchor="middle" fill="#0f172a" font-size="18.5" font-weight="800" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">빛의 사자들이여</text>
+            <text x="230" y="40" text-anchor="middle" fill="#475569" font-size="10.8" font-weight="600" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">새찬송가 502장</text>
+
+            <!-- =================================================================
+                 1단 오선 (1~4절 전반: F5=68, D5=77, B4=86, G4=95, E4=104, D4=108.5)
+                 ================================================================= -->
+            <g stroke="#334155" stroke-width="1">
+              <line x1="14" y1="68" x2="446" y2="68"></line>
+              <line x1="14" y1="77" x2="446" y2="77"></line>
+              <line x1="14" y1="86" x2="446" y2="86"></line>
+              <line x1="14" y1="95" x2="446" y2="95"></line>
+              <line x1="14" y1="104" x2="446" y2="104"></line>
+              <line x1="14" y1="68" x2="14" y2="104" stroke-width="1.4"></line>
+              <line x1="96" y1="68" x2="96" y2="104"></line>
+              <line x1="224" y1="68" x2="224" y2="104"></line>
+              <line x1="278" y1="68" x2="278" y2="104"></line>
+              <line x1="392" y1="68" x2="392" y2="104"></line>
+              <line x1="446" y1="68" x2="446" y2="104" stroke-width="1.4"></line>
+            </g>
+            <!-- 높은음자리표 -->
+            <g transform="translate(17,58)" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 12 41 C 16 38 15 31 10 31 C 5 31 3 37 6 42 C 9 47 18 46 19 37 C 20 27 10 23 9 11 C 8 3 13 -1 14 5 C 15 11 11 17 11 25 L 11 50 C 11 55 5 56 4 51"></path>
+              <circle cx="4.5" cy="50.5" r="1.9" fill="#0f172a" stroke="none"></circle>
+            </g>
+            <!-- 조표 F# (F5선 위) -->
+            <g transform="translate(41,68)" stroke="#0f172a" stroke-width="1.2">
+              <line x1="0" y1="-6" x2="0" y2="7"></line>
+              <line x1="4" y1="-7" x2="4" y2="6"></line>
+              <line x1="-2" y1="-1" x2="6" y2="-3" stroke-width="1.6"></line>
+              <line x1="-2" y1="3" x2="6" y2="1" stroke-width="1.6"></line>
+            </g>
+            <!-- 4/4 박자표 -->
+            <g fill="#0f172a" text-anchor="middle" font-size="16" font-weight="800" font-family="Georgia, serif">
+              <text x="56" y="83">4</text>
+              <text x="56" y="101">4</text>
+            </g>
+            <!-- 1단 코드 -->
+            <g fill="#1e293b" font-size="11.2" font-weight="800" font-family="Arial, sans-serif">
+              <text x="104" y="57">G</text>
+              <text x="233" y="57">D</text>
+              <text x="257" y="57">G</text>
+              <text x="285" y="57">D</text>
+              <text x="399" y="57">G</text>
+            </g>
+            <!-- 1단 음표 -->
+            <g fill="#0f172a" stroke="#0f172a" stroke-width="1.4">
+              <!-- 못갖춘마디: 빛(D4.) 의(D4) -->
+              <ellipse cx="72" cy="108.5" rx="4.5" ry="3.2" transform="rotate(-18 72 108.5)" stroke="none"></ellipse>
+              <circle cx="79" cy="106" r="1.35" stroke="none"></circle>
+              <line x1="76.2" y1="108.5" x2="76.2" y2="84"></line>
+              <ellipse cx="87" cy="108.5" rx="4.5" ry="3.2" transform="rotate(-18 87 108.5)" stroke="none"></ellipse>
+              <line x1="91.2" y1="108.5" x2="91.2" y2="84"></line>
+              <line x1="76.2" y1="84" x2="91.2" y2="84" stroke-width="2.8"></line>
+              <line x1="84.4" y1="89" x2="91.2" y2="89" stroke-width="2.2"></line>
+
+              <!-- 1마디 (G): 사(G4.) 자(G4) 들(G4.) 이(A4) 여(B4) 어(G4.) 서(B4) -->
+              <ellipse cx="108" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 108 95)" stroke="none"></ellipse>
+              <circle cx="115" cy="92.5" r="1.35" stroke="none"></circle>
+              <line x1="112.2" y1="95" x2="112.2" y2="72"></line>
+              <ellipse cx="125" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 125 95)" stroke="none"></ellipse>
+              <line x1="129.2" y1="95" x2="129.2" y2="72"></line>
+              <line x1="112.2" y1="72" x2="129.2" y2="72" stroke-width="2.8"></line>
+              <line x1="122.2" y1="77" x2="129.2" y2="77" stroke-width="2.2"></line>
+
+              <ellipse cx="143" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 143 95)" stroke="none"></ellipse>
+              <circle cx="150" cy="92.5" r="1.35" stroke="none"></circle>
+              <line x1="147.2" y1="95" x2="147.2" y2="72"></line>
+              <ellipse cx="160" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 160 90.5)" stroke="none"></ellipse>
+              <line x1="164.2" y1="90.5" x2="164.2" y2="70"></line>
+              <line x1="147.2" y1="72" x2="164.2" y2="70" stroke-width="2.8"></line>
+              <line x1="157.2" y1="75.8" x2="164.2" y2="75" stroke-width="2.2"></line>
+
+              <ellipse cx="179" cy="86" rx="4.5" ry="3.2" transform="rotate(-18 179 86)" stroke="none"></ellipse>
+              <line x1="174.8" y1="86" x2="174.8" y2="110"></line>
+
+              <ellipse cx="196" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 196 95)" stroke="none"></ellipse>
+              <circle cx="203" cy="92.5" r="1.35" stroke="none"></circle>
+              <line x1="200.2" y1="95" x2="200.2" y2="70"></line>
+              <ellipse cx="213" cy="86" rx="4.5" ry="3.2" transform="rotate(-18 213 86)" stroke="none"></ellipse>
+              <line x1="217.2" y1="86" x2="217.2" y2="65"></line>
+              <line x1="200.2" y1="70" x2="217.2" y2="65" stroke-width="2.8"></line>
+              <line x1="210.2" y1="72.1" x2="217.2" y2="70" stroke-width="2.2"></line>
+
+              <!-- 2마디 (D, G): 가(A4 h) 서(G4 h) -->
+              <ellipse cx="239" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 239 90.5)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <line x1="243.2" y1="90.5" x2="243.2" y2="66"></line>
+              <ellipse cx="263" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 263 95)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <line x1="267.2" y1="95" x2="267.2" y2="70"></line>
+
+              <!-- 3마디 (D): 어(A4) 둠(A4.) 을(G#4) 물(A4) 리(B4.) 치(A4) -->
+              <ellipse cx="291" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 291 90.5)" stroke="none"></ellipse>
+              <line x1="295.2" y1="90.5" x2="295.2" y2="66"></line>
+
+              <ellipse cx="309" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 309 90.5)" stroke="none"></ellipse>
+              <circle cx="316" cy="88" r="1.35" stroke="none"></circle>
+              <line x1="313.2" y1="90.5" x2="313.2" y2="68"></line>
+              <!-- 임시표 G# -->
+              <g transform="translate(322,95)" stroke="#0f172a" stroke-width="1.05">
+                <line x1="-1.5" y1="-5.5" x2="-1.5" y2="5.5"></line>
+                <line x1="1.8" y1="-6.2" x2="1.8" y2="4.8"></line>
+                <line x1="-3.4" y1="-1" x2="3.6" y2="-2.4" stroke-width="1.35"></line>
+                <line x1="-3.4" y1="2.4" x2="3.6" y2="1" stroke-width="1.35"></line>
+              </g>
+              <ellipse cx="333" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 333 95)" stroke="none"></ellipse>
+              <line x1="337.2" y1="95" x2="337.2" y2="70"></line>
+              <line x1="313.2" y1="68" x2="337.2" y2="70" stroke-width="2.8"></line>
+              <line x1="330.2" y1="74.4" x2="337.2" y2="75" stroke-width="2.2"></line>
+
+              <ellipse cx="350" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 350 90.5)" stroke="none"></ellipse>
+              <line x1="354.2" y1="90.5" x2="354.2" y2="66"></line>
+
+              <ellipse cx="367" cy="86" rx="4.5" ry="3.2" transform="rotate(-18 367 86)" stroke="none"></ellipse>
+              <circle cx="374" cy="83.5" r="1.35" stroke="none"></circle>
+              <line x1="371.2" y1="86" x2="371.2" y2="63"></line>
+              <ellipse cx="382" cy="90.5" rx="4.5" ry="3.2" transform="rotate(-18 382 90.5)" stroke="none"></ellipse>
+              <line x1="386.2" y1="90.5" x2="386.2" y2="66"></line>
+              <line x1="371.2" y1="63" x2="386.2" y2="66" stroke-width="2.8"></line>
+              <line x1="379.2" y1="69.7" x2="386.2" y2="71" stroke-width="2.2"></line>
+
+              <!-- 4마디 (G): 고(G4 h.) + 다음 마디 예비음 주(D4.) 의(D4) -->
+              <ellipse cx="405" cy="95" rx="4.5" ry="3.2" transform="rotate(-18 405 95)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <circle cx="413" cy="92.5" r="1.35" stroke="none"></circle>
+              <line x1="409.2" y1="95" x2="409.2" y2="70"></line>
+
+              <ellipse cx="424" cy="108.5" rx="4.5" ry="3.2" transform="rotate(-18 424 108.5)" stroke="none"></ellipse>
+              <circle cx="431" cy="106" r="1.35" stroke="none"></circle>
+              <line x1="428.2" y1="108.5" x2="428.2" y2="84"></line>
+              <ellipse cx="438" cy="108.5" rx="4.5" ry="3.2" transform="rotate(-18 438 108.5)" stroke="none"></ellipse>
+              <line x1="442.2" y1="108.5" x2="442.2" y2="84"></line>
+              <line x1="428.2" y1="84" x2="442.2" y2="84" stroke-width="2.8"></line>
+              <line x1="435.2" y1="89" x2="442.2" y2="89" stroke-width="2.2"></line>
+            </g>
+            <!-- 1단 가사 (1~4절) -->
+            <g fill="#0f172a" text-anchor="middle" font-size="10.2" font-weight="700" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+              <text x="58" y="124" font-size="9.5" fill="#475569">1.</text>
+              <text x="72" y="124">빛</text><text x="87" y="124">의</text>
+              <text x="108" y="124">사</text><text x="125" y="124">자</text><text x="143" y="124">들</text><text x="160" y="124">이</text><text x="179" y="124">여</text><text x="196" y="124">어</text><text x="213" y="124">서</text>
+              <text x="239" y="124">가</text><text x="263" y="124">서</text>
+              <text x="291" y="124">어</text><text x="309" y="124">둠</text><text x="333" y="124">을</text><text x="350" y="124">물</text><text x="367" y="124">리</text><text x="382" y="124">치</text>
+              <text x="405" y="124">고</text><text x="424" y="124">주</text><text x="438" y="124">의</text>
+
+              <text x="58" y="138" font-size="9.5" fill="#475569">2.</text>
+              <text x="72" y="138">선</text><text x="87" y="138">한</text>
+              <text x="108" y="138">사</text><text x="125" y="138">역</text><text x="143" y="138">위</text><text x="160" y="138">하</text><text x="179" y="138">여</text><text x="196" y="138">힘</text><text x="213" y="138">을</text>
+              <text x="239" y="138">내</text><text x="263" y="138">라</text>
+              <text x="291" y="138">주</text><text x="309" y="138">함</text><text x="333" y="138">께</text><text x="350" y="138">하</text><text x="367" y="138">시</text><text x="382" y="138">겠</text>
+              <text x="405" y="138">네</text><text x="424" y="138">주</text><text x="438" y="138">의</text>
+
+              <text x="58" y="152" font-size="9.5" fill="#475569">3.</text>
+              <text x="72" y="152">주</text><text x="87" y="152">님</text>
+              <text x="108" y="152">부</text><text x="125" y="152">탁</text><text x="143" y="152">하</text><text x="160" y="152">신</text><text x="179" y="152">말</text><text x="196" y="152">순</text><text x="213" y="152">종</text>
+              <text x="239" y="152">하</text><text x="263" y="152">여</text>
+              <text x="291" y="152">이</text><text x="309" y="152">진</text><text x="333" y="152">리</text><text x="350" y="152">전</text><text x="367" y="152">파</text><text x="382" y="152">하</text>
+              <text x="405" y="152">라</text><text x="424" y="152">산</text><text x="438" y="152">을</text>
+
+              <text x="58" y="166" font-size="9.5" fill="#475569">4.</text>
+              <text x="72" y="166">동</text><text x="87" y="166">서</text>
+              <text x="108" y="166">남</text><text x="125" y="166">북</text><text x="143" y="166">어</text><text x="160" y="166">디</text><text x="179" y="166">나</text><text x="196" y="166">땅</text><text x="213" y="166">끝</text>
+              <text x="239" y="166">까</text><text x="263" y="166">지</text>
+              <text x="291" y="166">주</text><text x="309" y="166">님</text><text x="333" y="166">만</text><text x="350" y="166">의</text><text x="367" y="166">지</text><text x="382" y="166">하</text>
+              <text x="405" y="166">고</text><text x="424" y="166">눈</text><text x="438" y="166">어</text>
+            </g>
+
+            <!-- =================================================================
+                 2단 오선 (1~4절 후반: F5=200, D5=209, B4=218, G4=227, E4=236)
+                 ================================================================= -->
+            <g stroke="#334155" stroke-width="1">
+              <line x1="14" y1="200" x2="446" y2="200"></line>
+              <line x1="14" y1="209" x2="446" y2="209"></line>
+              <line x1="14" y1="218" x2="446" y2="218"></line>
+              <line x1="14" y1="227" x2="446" y2="227"></line>
+              <line x1="14" y1="236" x2="446" y2="236"></line>
+              <line x1="14" y1="200" x2="14" y2="236" stroke-width="1.4"></line>
+              <line x1="206" y1="200" x2="206" y2="236"></line>
+              <line x1="264" y1="200" x2="264" y2="236"></line>
+              <line x1="396" y1="200" x2="396" y2="236"></line>
+              <line x1="446" y1="200" x2="446" y2="236" stroke-width="1.4"></line>
+            </g>
+            <!-- 높은음자리표 -->
+            <g transform="translate(17,190)" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 12 41 C 16 38 15 31 10 31 C 5 31 3 37 6 42 C 9 47 18 46 19 37 C 20 27 10 23 9 11 C 8 3 13 -1 14 5 C 15 11 11 17 11 25 L 11 50 C 11 55 5 56 4 51"></path>
+              <circle cx="4.5" cy="50.5" r="1.9" fill="#0f172a" stroke="none"></circle>
+            </g>
+            <!-- 조표 F# (F5선 위) -->
+            <g transform="translate(41,200)" stroke="#0f172a" stroke-width="1.2">
+              <line x1="0" y1="-6" x2="0" y2="7"></line>
+              <line x1="4" y1="-7" x2="4" y2="6"></line>
+              <line x1="-2" y1="-1" x2="6" y2="-3" stroke-width="1.6"></line>
+              <line x1="-2" y1="3" x2="6" y2="1" stroke-width="1.6"></line>
+            </g>
+            <!-- 2단 코드 -->
+            <g fill="#1e293b" font-size="11.2" font-weight="800" font-family="Arial, sans-serif">
+              <text x="68" y="189">G</text>
+              <text x="214" y="189">D</text>
+              <text x="240" y="189">G</text>
+              <text x="272" y="189">D</text>
+              <text x="336" y="189">A</text>
+              <text x="405" y="189">D</text>
+            </g>
+            <!-- 2단 음표 -->
+            <g fill="#0f172a" stroke="#0f172a" stroke-width="1.4">
+              <!-- 5마디 (G): 진(G4.) 리(G4) 모(G4.) 르(A4) 는(B4) 백(G4.) 성(B4) -->
+              <ellipse cx="72" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 72 227)" stroke="none"></ellipse>
+              <circle cx="79" cy="224.5" r="1.35" stroke="none"></circle>
+              <line x1="76.2" y1="227" x2="76.2" y2="204"></line>
+              <ellipse cx="92" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 92 227)" stroke="none"></ellipse>
+              <line x1="96.2" y1="227" x2="96.2" y2="204"></line>
+              <line x1="76.2" y1="204" x2="96.2" y2="204" stroke-width="2.8"></line>
+              <line x1="89.2" y1="209" x2="96.2" y2="209" stroke-width="2.2"></line>
+
+              <ellipse cx="114" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 114 227)" stroke="none"></ellipse>
+              <circle cx="121" cy="224.5" r="1.35" stroke="none"></circle>
+              <line x1="118.2" y1="227" x2="118.2" y2="204"></line>
+              <ellipse cx="134" cy="222.5" rx="4.5" ry="3.2" transform="rotate(-18 134 222.5)" stroke="none"></ellipse>
+              <line x1="138.2" y1="222.5" x2="138.2" y2="202"></line>
+              <line x1="118.2" y1="204" x2="138.2" y2="202" stroke-width="2.8"></line>
+              <line x1="131.2" y1="207.7" x2="138.2" y2="207" stroke-width="2.2"></line>
+
+              <ellipse cx="156" cy="218" rx="4.5" ry="3.2" transform="rotate(-18 156 218)" stroke="none"></ellipse>
+              <line x1="151.8" y1="218" x2="151.8" y2="242"></line>
+
+              <ellipse cx="176" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 176 227)" stroke="none"></ellipse>
+              <circle cx="183" cy="224.5" r="1.35" stroke="none"></circle>
+              <line x1="180.2" y1="227" x2="180.2" y2="202"></line>
+              <ellipse cx="194" cy="218" rx="4.5" ry="3.2" transform="rotate(-18 194 218)" stroke="none"></ellipse>
+              <line x1="198.2" y1="218" x2="198.2" y2="197"></line>
+              <line x1="180.2" y1="202" x2="198.2" y2="197" stroke-width="2.8"></line>
+              <line x1="191.2" y1="204" x2="198.2" y2="202" stroke-width="2.2"></line>
+
+              <!-- 6마디 (D, G): 에(A4 h) 게(G4 h) -->
+              <ellipse cx="221" cy="222.5" rx="4.5" ry="3.2" transform="rotate(-18 221 222.5)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <line x1="225.2" y1="222.5" x2="225.2" y2="198"></line>
+              <ellipse cx="247" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 247 227)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <line x1="251.2" y1="227" x2="251.2" y2="202"></line>
+
+              <!-- 7마디 (D, A): 복(A4) 음(A4.) 의(G#4) 빛(A4) 비(B4.) 춰(C#5) -->
+              <ellipse cx="278" cy="222.5" rx="4.5" ry="3.2" transform="rotate(-18 278 222.5)" stroke="none"></ellipse>
+              <line x1="282.2" y1="222.5" x2="282.2" y2="198"></line>
+
+              <ellipse cx="298" cy="222.5" rx="4.5" ry="3.2" transform="rotate(-18 298 222.5)" stroke="none"></ellipse>
+              <circle cx="305" cy="220" r="1.35" stroke="none"></circle>
+              <line x1="302.2" y1="222.5" x2="302.2" y2="199"></line>
+              <!-- 임시표 G# -->
+              <g transform="translate(313,227)" stroke="#0f172a" stroke-width="1.05">
+                <line x1="-1.5" y1="-5.5" x2="-1.5" y2="5.5"></line>
+                <line x1="1.8" y1="-6.2" x2="1.8" y2="4.8"></line>
+                <line x1="-3.4" y1="-1" x2="3.6" y2="-2.4" stroke-width="1.35"></line>
+                <line x1="-3.4" y1="2.4" x2="3.6" y2="1" stroke-width="1.35"></line>
+              </g>
+              <ellipse cx="324" cy="227" rx="4.5" ry="3.2" transform="rotate(-18 324 227)" stroke="none"></ellipse>
+              <line x1="328.2" y1="227" x2="328.2" y2="201"></line>
+              <line x1="302.2" y1="199" x2="328.2" y2="201" stroke-width="2.8"></line>
+              <line x1="321.2" y1="205.5" x2="328.2" y2="206" stroke-width="2.2"></line>
+
+              <ellipse cx="342" cy="222.5" rx="4.5" ry="3.2" transform="rotate(-18 342 222.5)" stroke="none"></ellipse>
+              <line x1="346.2" y1="222.5" x2="346.2" y2="198"></line>
+
+              <ellipse cx="360" cy="218" rx="4.5" ry="3.2" transform="rotate(-18 360 218)" stroke="none"></ellipse>
+              <circle cx="367" cy="215.5" r="1.35" stroke="none"></circle>
+              <line x1="364.2" y1="218" x2="364.2" y2="196"></line>
+              <!-- 임시표 C# -->
+              <g transform="translate(374,213.5)" stroke="#0f172a" stroke-width="1.05">
+                <line x1="-1.5" y1="-5.5" x2="-1.5" y2="5.5"></line>
+                <line x1="1.8" y1="-6.2" x2="1.8" y2="4.8"></line>
+                <line x1="-3.4" y1="-1" x2="3.6" y2="-2.4" stroke-width="1.35"></line>
+                <line x1="-3.4" y1="2.4" x2="3.6" y2="1" stroke-width="1.35"></line>
+              </g>
+              <ellipse cx="384" cy="213.5" rx="4.5" ry="3.2" transform="rotate(-18 384 213.5)" stroke="none"></ellipse>
+              <line x1="388.2" y1="213.5" x2="388.2" y2="192"></line>
+              <line x1="364.2" y1="196" x2="388.2" y2="192" stroke-width="2.8"></line>
+              <line x1="381.2" y1="198.2" x2="388.2" y2="197" stroke-width="2.2"></line>
+
+              <!-- 8마디 (D): 라(D5 h.) + 4분쉼표 -->
+              <ellipse cx="412" cy="209" rx="4.5" ry="3.2" transform="rotate(-18 412 209)" fill="#fdfaf2" stroke-width="1.6"></ellipse>
+              <circle cx="420" cy="206.5" r="1.35" stroke="none"></circle>
+              <line x1="407.8" y1="209" x2="407.8" y2="233"></line>
+              <path transform="translate(432,200)" d="M 0 9 L 4 14 L 0 18.5 L 4.5 24 C 1 22.5 -1 25.5 2 28.5" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </g>
+            <!-- 2단 가사 (1~4절) -->
+            <g fill="#0f172a" text-anchor="middle" font-size="10.2" font-weight="700" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+              <text x="72" y="256">진</text><text x="92" y="256">리</text><text x="114" y="256">모</text><text x="134" y="256">르</text><text x="156" y="256">는</text><text x="176" y="256">백</text><text x="194" y="256">성</text>
+              <text x="221" y="256">에</text><text x="247" y="256">게</text>
+              <text x="278" y="256">복</text><text x="298" y="256">음</text><text x="324" y="256">의</text><text x="342" y="256">빛</text><text x="360" y="256">비</text><text x="384" y="256">춰</text>
+              <text x="412" y="256">라</text>
+
+              <text x="72" y="270">크</text><text x="92" y="270">신</text><text x="114" y="270">사</text><text x="134" y="270">랑</text><text x="156" y="270">을</text><text x="176" y="270">전</text><text x="194" y="270">파</text>
+              <text x="221" y="270">하</text><text x="247" y="270">며</text>
+              <text x="278" y="270">복</text><text x="298" y="270">음</text><text x="324" y="270">의</text><text x="342" y="270">빛</text><text x="360" y="270">비</text><text x="384" y="270">춰</text>
+              <text x="412" y="270">라</text>
+
+              <text x="72" y="284">넘</text><text x="92" y="284">고</text><text x="114" y="284">물</text><text x="134" y="284">건</text><text x="156" y="284">너</text><text x="176" y="284">힘</text><text x="194" y="284">을</text>
+              <text x="221" y="284">다</text><text x="247" y="284">해</text>
+              <text x="278" y="284">복</text><text x="298" y="284">음</text><text x="324" y="284">의</text><text x="342" y="284">빛</text><text x="360" y="284">비</text><text x="384" y="284">춰</text>
+              <text x="412" y="284">라</text>
+
+              <text x="72" y="298">두</text><text x="92" y="298">워</text><text x="114" y="298">못</text><text x="134" y="298">보</text><text x="156" y="298">는</text><text x="176" y="298">백</text><text x="194" y="298">성</text>
+              <text x="221" y="298">에</text><text x="247" y="298">게</text>
+              <text x="278" y="298">복</text><text x="298" y="298">음</text><text x="324" y="298">의</text><text x="342" y="298">빛</text><text x="360" y="298">비</text><text x="384" y="298">춰</text>
+              <text x="412" y="298">라</text>
+            </g>
+
+            <!-- =================================================================
+                 3단 오선 (후렴 1: F5=338, D5=347, B4=356, G4=365, E4=374, D4=378.5)
+                 ================================================================= -->
+            <g stroke="#334155" stroke-width="1">
+              <line x1="14" y1="338" x2="446" y2="338"></line>
+              <line x1="14" y1="347" x2="446" y2="347"></line>
+              <line x1="14" y1="356" x2="446" y2="356"></line>
+              <line x1="14" y1="365" x2="446" y2="365"></line>
+              <line x1="14" y1="374" x2="446" y2="374"></line>
+              <line x1="14" y1="338" x2="14" y2="374" stroke-width="1.4"></line>
+              <line x1="190" y1="338" x2="190" y2="374"></line>
+              <line x1="260" y1="338" x2="260" y2="374"></line>
+              <line x1="398" y1="338" x2="398" y2="374"></line>
+              <line x1="446" y1="338" x2="446" y2="374" stroke-width="1.4"></line>
+            </g>
+            <!-- 높은음자리표 -->
+            <g transform="translate(17,328)" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 12 41 C 16 38 15 31 10 31 C 5 31 3 37 6 42 C 9 47 18 46 19 37 C 20 27 10 23 9 11 C 8 3 13 -1 14 5 C 15 11 11 17 11 25 L 11 50 C 11 55 5 56 4 51"></path>
+              <circle cx="4.5" cy="50.5" r="1.9" fill="#0f172a" stroke="none"></circle>
+            </g>
+            <!-- 조표 F# (F5선 위) -->
+            <g transform="translate(41,338)" stroke="#0f172a" stroke-width="1.2">
+              <line x1="0" y1="-6" x2="0" y2="7"></line>
+              <line x1="4" y1="-7" x2="4" y2="6"></line>
+              <line x1="-2" y1="-1" x2="6" y2="-3" stroke-width="1.6"></line>
+              <line x1="-2" y1="3" x2="6" y2="1" stroke-width="1.6"></line>
+            </g>
+            <!-- 3단 코드 -->
+            <g fill="#1e293b" font-size="11.2" font-weight="800" font-family="Arial, sans-serif">
+              <text x="68" y="327">G</text>
+              <text x="118" y="327">Am</text>
+              <text x="196" y="327">Bm</text>
+              <text x="223" y="327">Em</text>
+              <text x="268" y="327">Am</text>
+              <text x="336" y="327">D</text>
+              <text x="408" y="327">G</text>
+            </g>
+            <!-- 3단 음표: 빛의 사자들이여 복음의 빛 비춰라 -->
+            <g fill="#0f172a" stroke="#0f172a" stroke-width="1.45">
+              <!-- 9마디 (G, Am) -->
+              <ellipse cx="74" cy="356" rx="4.7" ry="3.4" transform="rotate(-18 74 356)" stroke="none"></ellipse>
+              <line x1="69.6" y1="356" x2="69.6" y2="381"></line>
+              <ellipse cx="101" cy="347" rx="4.7" ry="3.4" transform="rotate(-18 101 347)" stroke="none"></ellipse>
+              <line x1="96.6" y1="347" x2="96.6" y2="372"></line>
+              <ellipse cx="128" cy="351.5" rx="4.7" ry="3.4" transform="rotate(-18 128 351.5)" stroke="none"></ellipse>
+              <line x1="123.6" y1="351.5" x2="123.6" y2="376.5"></line>
+              <ellipse cx="155" cy="342.5" rx="4.7" ry="3.4" transform="rotate(-18 155 342.5)" stroke="none"></ellipse>
+              <circle cx="162.2" cy="340" r="1.4" stroke="none"></circle>
+              <line x1="150.6" y1="342.5" x2="150.6" y2="367"></line>
+              <ellipse cx="176" cy="347" rx="4.7" ry="3.4" transform="rotate(-18 176 347)" stroke="none"></ellipse>
+              <line x1="171.6" y1="347" x2="171.6" y2="369"></line>
+              <line x1="150.6" y1="367" x2="171.6" y2="369" stroke-width="3"></line>
+              <line x1="164.6" y1="363.3" x2="171.6" y2="364" stroke-width="2.4"></line>
+
+              <!-- 10마디 (Bm, Em) -->
+              <ellipse cx="204" cy="356" rx="4.7" ry="3.4" transform="rotate(-18 204 356)" stroke="none"></ellipse>
+              <line x1="199.6" y1="356" x2="199.6" y2="381"></line>
+              <ellipse cx="228" cy="356" rx="4.7" ry="3.4" transform="rotate(-18 228 356)" fill="#fdfaf2" stroke-width="1.65"></ellipse>
+              <line x1="223.6" y1="356" x2="223.6" y2="381"></line>
+              <path transform="translate(247,338)" d="M 0 9 L 4 14 L 0 18.5 L 4.5 24 C 1 22.5 -1 25.5 2 28.5" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+
+              <!-- 11마디 (Am, D): 복(C5) 음(C5) 의(A4) 빛(F#4) 비(E4.) 춰(D4) -->
+              <ellipse cx="276" cy="351.5" rx="4.7" ry="3.4" transform="rotate(-18 276 351.5)" stroke="none"></ellipse>
+              <line x1="271.6" y1="351.5" x2="271.6" y2="376.5"></line>
+              <ellipse cx="299" cy="351.5" rx="4.7" ry="3.4" transform="rotate(-18 299 351.5)" stroke="none"></ellipse>
+              <line x1="294.6" y1="351.5" x2="294.6" y2="376.5"></line>
+              <ellipse cx="322" cy="360.5" rx="4.7" ry="3.4" transform="rotate(-18 322 360.5)" stroke="none"></ellipse>
+              <line x1="326.4" y1="360.5" x2="326.4" y2="337"></line>
+              <ellipse cx="343" cy="369.5" rx="4.7" ry="3.4" transform="rotate(-18 343 369.5)" stroke="none"></ellipse>
+              <line x1="347.4" y1="369.5" x2="347.4" y2="341"></line>
+              <line x1="326.4" y1="337" x2="347.4" y2="341" stroke-width="3"></line>
+              <ellipse cx="364" cy="374" rx="4.7" ry="3.4" transform="rotate(-18 364 374)" stroke="none"></ellipse>
+              <circle cx="371.2" cy="371.5" r="1.4" stroke="none"></circle>
+              <line x1="368.4" y1="374" x2="368.4" y2="349"></line>
+              <ellipse cx="384" cy="378.5" rx="4.7" ry="3.4" transform="rotate(-18 384 378.5)" stroke="none"></ellipse>
+              <line x1="388.4" y1="378.5" x2="388.4" y2="352"></line>
+              <line x1="368.4" y1="349" x2="388.4" y2="352" stroke-width="3"></line>
+              <line x1="381.4" y1="356" x2="388.4" y2="357" stroke-width="2.4"></line>
+
+              <!-- 12마디 (G): 라(B4 h.) + 4분쉼표 -->
+              <ellipse cx="415" cy="356" rx="4.7" ry="3.4" transform="rotate(-18 415 356)" fill="#fdfaf2" stroke-width="1.65"></ellipse>
+              <circle cx="423" cy="353.5" r="1.4" stroke="none"></circle>
+              <line x1="410.6" y1="356" x2="410.6" y2="381"></line>
+              <path transform="translate(434,338)" d="M 0 9 L 4 14 L 0 18.5 L 4.5 24 C 1 22.5 -1 25.5 2 28.5" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </g>
+            <!-- 3단 가사 -->
+            <g fill="#0f172a" text-anchor="middle" font-size="11" font-weight="700" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+              <text x="74" y="398">빛</text><text x="101" y="398">의</text><text x="128" y="398">사</text><text x="155" y="398">자</text><text x="176" y="398">들</text>
+              <text x="204" y="398">이</text><text x="228" y="398">여</text>
+              <text x="276" y="398">복</text><text x="299" y="398">음</text><text x="322" y="398">의</text><text x="343" y="398">빛</text><text x="364" y="398">비</text><text x="384" y="398">춰</text>
+              <text x="415" y="398">라</text>
+            </g>
+
+            <!-- =================================================================
+                 4단 오선 (후렴 2: F5=442, D5=451, B4=460, G4=469, E4=478)
+                 ================================================================= -->
+            <g stroke="#334155" stroke-width="1">
+              <line x1="14" y1="442" x2="446" y2="442"></line>
+              <line x1="14" y1="451" x2="446" y2="451"></line>
+              <line x1="14" y1="460" x2="446" y2="460"></line>
+              <line x1="14" y1="469" x2="446" y2="469"></line>
+              <line x1="14" y1="478" x2="446" y2="478"></line>
+              <line x1="14" y1="442" x2="14" y2="478" stroke-width="1.4"></line>
+              <line x1="170" y1="442" x2="170" y2="478"></line>
+              <line x1="288" y1="442" x2="288" y2="478"></line>
+              <line x1="392" y1="442" x2="392" y2="478"></line>
+              <line x1="442" y1="442" x2="442" y2="478" stroke-width="1.1"></line>
+              <line x1="446" y1="442" x2="446" y2="478" stroke-width="3"></line>
+            </g>
+            <!-- 높은음자리표 -->
+            <g transform="translate(17,432)" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 12 41 C 16 38 15 31 10 31 C 5 31 3 37 6 42 C 9 47 18 46 19 37 C 20 27 10 23 9 11 C 8 3 13 -1 14 5 C 15 11 11 17 11 25 L 11 50 C 11 55 5 56 4 51"></path>
+              <circle cx="4.5" cy="50.5" r="1.9" fill="#0f172a" stroke="none"></circle>
+            </g>
+            <!-- 조표 F# (F5선 위) -->
+            <g transform="translate(41,442)" stroke="#0f172a" stroke-width="1.2">
+              <line x1="0" y1="-6" x2="0" y2="7"></line>
+              <line x1="4" y1="-7" x2="4" y2="6"></line>
+              <line x1="-2" y1="-1" x2="6" y2="-3" stroke-width="1.6"></line>
+              <line x1="-2" y1="3" x2="6" y2="1" stroke-width="1.6"></line>
+            </g>
+            <!-- 4단 코드 -->
+            <g fill="#1e293b" font-size="11.2" font-weight="800" font-family="Arial, sans-serif">
+              <text x="64" y="431">G</text>
+              <text x="110" y="431">Bm</text>
+              <text x="178" y="431">Em</text>
+              <text x="228" y="431">C</text>
+              <text x="294" y="431">G/D</text>
+              <text x="344" y="431">D</text>
+              <text x="400" y="431">G</text>
+            </g>
+            <!-- 4단 음표: 죄로 어둔 밤 밝게 비춰라 빛의 사자들이여 -->
+            <g fill="#0f172a" stroke="#0f172a" stroke-width="1.45">
+              <!-- 13마디 (G, Bm) -->
+              <ellipse cx="70" cy="460" rx="4.7" ry="3.4" transform="rotate(-18 70 460)" stroke="none"></ellipse>
+              <circle cx="77.2" cy="457.5" r="1.4" stroke="none"></circle>
+              <line x1="65.6" y1="460" x2="65.6" y2="484"></line>
+              <ellipse cx="90" cy="455.5" rx="4.7" ry="3.4" transform="rotate(-18 90 455.5)" stroke="none"></ellipse>
+              <line x1="85.6" y1="455.5" x2="85.6" y2="481"></line>
+              <line x1="65.6" y1="484" x2="85.6" y2="481" stroke-width="3"></line>
+              <line x1="78.6" y1="477" x2="85.6" y2="476" stroke-width="2.4"></line>
+
+              <ellipse cx="113" cy="451" rx="4.7" ry="3.4" transform="rotate(-18 113 451)" stroke="none"></ellipse>
+              <circle cx="120.2" cy="448.5" r="1.4" stroke="none"></circle>
+              <line x1="108.6" y1="451" x2="108.6" y2="476"></line>
+              <ellipse cx="133" cy="446.5" rx="4.7" ry="3.4" transform="rotate(-18 133 446.5)" stroke="none"></ellipse>
+              <line x1="128.6" y1="446.5" x2="128.6" y2="473"></line>
+              <line x1="108.6" y1="476" x2="128.6" y2="473" stroke-width="3"></line>
+              <line x1="121.6" y1="469" x2="128.6" y2="468" stroke-width="2.4"></line>
+
+              <ellipse cx="154" cy="451" rx="4.7" ry="3.4" transform="rotate(-18 154 451)" fill="#fdfaf2" stroke-width="1.65"></ellipse>
+              <line x1="149.6" y1="451" x2="149.6" y2="476"></line>
+
+              <!-- 14마디 (Em, C) -->
+              <ellipse cx="185" cy="460" rx="4.7" ry="3.4" transform="rotate(-18 185 460)" stroke="none"></ellipse>
+              <circle cx="192.2" cy="457.5" r="1.4" stroke="none"></circle>
+              <line x1="189.4" y1="460" x2="189.4" y2="437"></line>
+              <ellipse cx="205" cy="464.5" rx="4.7" ry="3.4" transform="rotate(-18 205 464.5)" stroke="none"></ellipse>
+              <line x1="209.4" y1="464.5" x2="209.4" y2="440"></line>
+              <line x1="189.4" y1="437" x2="209.4" y2="440" stroke-width="3"></line>
+              <line x1="202.4" y1="444" x2="209.4" y2="445" stroke-width="2.4"></line>
+
+              <ellipse cx="228" cy="469" rx="4.7" ry="3.4" transform="rotate(-18 228 469)" stroke="none"></ellipse>
+              <circle cx="235.2" cy="466.5" r="1.4" stroke="none"></circle>
+              <line x1="232.4" y1="469" x2="232.4" y2="445"></line>
+              <ellipse cx="248" cy="473.5" rx="4.7" ry="3.4" transform="rotate(-18 248 473.5)" stroke="none"></ellipse>
+              <line x1="252.4" y1="473.5" x2="252.4" y2="448"></line>
+              <line x1="232.4" y1="445" x2="252.4" y2="448" stroke-width="3"></line>
+              <line x1="245.4" y1="452" x2="252.4" y2="453" stroke-width="2.4"></line>
+
+              <ellipse cx="270" cy="469" rx="4.7" ry="3.4" transform="rotate(-18 270 469)" fill="#fdfaf2" stroke-width="1.65"></ellipse>
+              <line x1="274.4" y1="469" x2="274.4" y2="444"></line>
+
+              <!-- 15마디 (G/D, D) -->
+              <ellipse cx="302" cy="460" rx="4.7" ry="3.4" transform="rotate(-18 302 460)" stroke="none"></ellipse>
+              <line x1="297.6" y1="460" x2="297.6" y2="485"></line>
+              <ellipse cx="324" cy="451" rx="4.7" ry="3.4" transform="rotate(-18 324 451)" stroke="none"></ellipse>
+              <line x1="319.6" y1="451" x2="319.6" y2="476"></line>
+              <ellipse cx="346" cy="464.5" rx="4.7" ry="3.4" transform="rotate(-18 346 464.5)" stroke="none"></ellipse>
+              <line x1="350.4" y1="464.5" x2="350.4" y2="440"></line>
+              <ellipse cx="366" cy="469" rx="4.7" ry="3.4" transform="rotate(-18 366 469)" stroke="none"></ellipse>
+              <circle cx="373.2" cy="466.5" r="1.4" stroke="none"></circle>
+              <line x1="370.4" y1="469" x2="370.4" y2="445"></line>
+              <ellipse cx="384" cy="473.5" rx="4.7" ry="3.4" transform="rotate(-18 384 473.5)" stroke="none"></ellipse>
+              <line x1="388.4" y1="473.5" x2="388.4" y2="448"></line>
+              <line x1="370.4" y1="445" x2="388.4" y2="448" stroke-width="3"></line>
+              <line x1="381.4" y1="452" x2="388.4" y2="453" stroke-width="2.4"></line>
+
+              <!-- 16마디 (G) -->
+              <ellipse cx="404" cy="469" rx="4.7" ry="3.4" transform="rotate(-18 404 469)" stroke="none"></ellipse>
+              <line x1="408.4" y1="469" x2="408.4" y2="444"></line>
+              <ellipse cx="420" cy="469" rx="4.7" ry="3.4" transform="rotate(-18 420 469)" fill="#fdfaf2" stroke-width="1.65"></ellipse>
+              <line x1="424.4" y1="469" x2="424.4" y2="444"></line>
+              <path transform="translate(432,442)" d="M 0 9 L 4 14 L 0 18.5 L 4.5 24 C 1 22.5 -1 25.5 2 28.5" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </g>
+            <!-- 4단 가사 -->
+            <g fill="#0f172a" text-anchor="middle" font-size="11" font-weight="700" font-family="'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+              <text x="70" y="502">죄</text><text x="90" y="502">로</text><text x="113" y="502">어</text><text x="133" y="502">둔</text><text x="154" y="502">밤</text>
+              <text x="185" y="502">밝</text><text x="205" y="502">게</text><text x="228" y="502">비</text><text x="248" y="502">춰</text><text x="270" y="502">라</text>
+              <text x="302" y="502">빛</text><text x="324" y="502">의</text><text x="346" y="502">사</text><text x="366" y="502">자</text><text x="384" y="502">들</text>
+              <text x="404" y="502">이</text><text x="420" y="502">여</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <button id="btnCloseMailFooter" class="btn-sub" type="button" style="width:100%;">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // [설정 영역] 정답 및 문구는 이 객체만 수정하면 전체 화면에 반영됩니다.
+    // =========================================================================
+    const CONFIG = {
+      // A-1 방향 자물쇠 정답: 오른쪽 오른쪽 아래 아래 왼쪽 위 왼쪽 아래
+      A1_CORRECT_SEQUENCE: ['R', 'R', 'D', 'D', 'L', 'U', 'L', 'D'],
+
+      // A-2 키패드 상단 문구 & 정답
+      A2_PROMPT_TEXT: '동서남북의 그림과 돌아가는 4를 확인하세요',
+      A2_CORRECT_CODE: '8375',
+
+      // 나침반 실내 오차 보정값 (도)
+      COMPASS_OFFSET_DEG: 0,
+
+      // A-3 블라인드 피아노 상단 문구 & 정답 (낮은 도·높은 도 모두 '도'로 인식)
+      A3_PROMPT_TEXT: '우리는 무얼 해야 하는가',
+      A3_CORRECT_NOTES: ['도', '도', '라', '파', '미', '레', '시'],
+      // 사장조 조표(F#)를 그대로 읽은 '파#'도 '파'로 함께 인정
+      A3_ACCEPT_F_SHARP_AS_F: true,
+
+      // 최종 영어 입력 정답 (B구역 등대 모스부호: ANCHOR)
+      FINAL_CORRECT_WORD: 'ANCHOR',
+
+      // B-2 완료 → A구역 메일함(악보) 수신용 localStorage 키
+      B2_SYNC_KEY: 'souls_anchor_b2_solved',
+
+      // A-2 완료 → B구역 메일함(단어 10개) 전송용 localStorage 키
+      A2_SYNC_KEY: 'souls_anchor_a2_solved',
+
+      // A-2 완료 후 B구역 메일함에 무작위로 섞여 전송될 단어 목록
+      B_MAIL_WORDS: [
+        { en: 'FAITH', ko: '믿음' },
+        { en: 'FORGIVE', ko: '용서' },
+        { en: 'HEAVEN', ko: '천국' },
+        { en: 'SAVIOR', ko: '구원자' },
+        { en: 'SATAN', ko: '사탄' },
+        { en: 'HATE', ko: '증오' },
+        { en: 'REGRET', ko: '후회' },
+        { en: 'TRAP', ko: '함정' },
+        { en: 'GREED', ko: '욕심' },
+        { en: 'DOUBT', ko: '의심' }
+      ]
+    };
+
+    // =========================================================================
+    // Web Audio API 사운드 유틸
+    // =========================================================================
+    let audioCtx = null;
+    function ensureAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function playClick(freq = 520, dur = 0.06, vol = 0.09, type = 'triangle') {
+      try {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } catch {
+        // 오디오 차단 환경에서는 무음으로 진행
+      }
+    }
+
+    function playError() {
+      playClick(190, 0.14, 0.12, 'sawtooth');
+      setTimeout(() => playClick(155, 0.18, 0.12, 'sawtooth'), 110);
+    }
+
+    function playSuccessChime() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        setTimeout(() => playClick(f, 0.28, 0.1, 'triangle'), idx * 85);
+      });
+    }
+
+    function playMailChime() {
+      playClick(783.99, 0.14, 0.09, 'sine');
+      setTimeout(() => playClick(1046.5, 0.24, 0.1, 'sine'), 110);
+    }
+
+    function playPianoTone(freq) {
+      try {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.001, now);
+        master.gain.linearRampToValueAtTime(0.22, now + 0.014);
+        master.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+        master.connect(ctx.destination);
+
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc1.connect(master);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        gain2.gain.value = 0.25;
+        osc2.connect(gain2);
+        gain2.connect(master);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.92);
+        osc2.stop(now + 0.92);
+      } catch {
+        // 오디오 차단 환경에서는 무음으로 진행
+      }
+    }
+
+    // =========================================================================
+    // 공통 화면 전환 유틸
+    // =========================================================================
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+      const target = document.getElementById(id);
+      if (target) target.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function triggerShake(el) {
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+    }
+
+    document.getElementById('btnStart').addEventListener('click', () => {
+      ensureAudio();
+      playClick(620, 0.08, 0.09);
+      showScreen('screen-a1');
+    });
+
+    // =========================================================================
+    // A-1 · 항로 개척 (방향 자물쇠)
+    // =========================================================================
+    const DIR_SYMBOL = { U: '↑', D: '↓', L: '←', R: '→' };
+    let a1Input = [];
+    let a1Locked = false;
+    const a1Chips = document.getElementById('a1Chips');
+    const a1Status = document.getElementById('a1Status');
+    const a1Panel = document.getElementById('a1Panel');
+    const lockDial = document.getElementById('lockDial');
+
+    function renderA1() {
+      a1Chips.innerHTML = '';
+      if (a1Input.length === 0) {
+        a1Chips.innerHTML = '<span class="chip empty-hint">방향 입력 대기 중</span>';
+        return;
+      }
+      a1Input.forEach((d) => {
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.textContent = DIR_SYMBOL[d];
+        a1Chips.appendChild(span);
+      });
+    }
+
+    function pushA1(dir) {
+      if (a1Locked || a1Input.length >= 12) return;
+      a1Input.push(dir);
+      a1Status.textContent = '';
+      a1Status.className = 'status-msg';
+      playClick(dir === 'U' ? 560 : dir === 'R' ? 520 : dir === 'D' ? 440 : 480, 0.06, 0.08);
+      renderA1();
+    }
+
+    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+      btn.addEventListener('click', () => pushA1(btn.dataset.dir));
+    });
+
+    // 자물쇠 영역 스와이프 입력 지원
+    let dialStart = null;
+    lockDial.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.dpad-btn')) return;
+      dialStart = { x: e.clientX, y: e.clientY };
+    });
+    lockDial.addEventListener('pointerup', (e) => {
+      if (!dialStart) return;
+      const dx = e.clientX - dialStart.x;
+      const dy = e.clientY - dialStart.y;
+      dialStart = null;
+      if (Math.hypot(dx, dy) < 34) return;
+      if (Math.abs(dx) > Math.abs(dy)) pushA1(dx > 0 ? 'R' : 'L');
+      else pushA1(dy > 0 ? 'D' : 'U');
+    });
+
+    document.getElementById('a1Undo').addEventListener('click', () => {
+      if (a1Locked || a1Input.length === 0) return;
+      a1Input.pop();
+      playClick(340, 0.05, 0.06);
+      renderA1();
+    });
+
+    document.getElementById('a1Reset').addEventListener('click', () => {
+      if (a1Locked) return;
+      a1Input = [];
+      a1Status.textContent = '';
+      a1Status.className = 'status-msg';
+      playClick(300, 0.06, 0.06);
+      renderA1();
+    });
+
+    document.getElementById('a1Submit').addEventListener('click', () => {
+      if (a1Locked) return;
+      const ok =
+        a1Input.length === CONFIG.A1_CORRECT_SEQUENCE.length &&
+        a1Input.every((v, i) => v === CONFIG.A1_CORRECT_SEQUENCE[i]);
+
+      if (ok) {
+        a1Locked = true;
+        lockDial.classList.add('unlocked');
+        a1Status.textContent = '항로 개척 완료! 다음 구역으로 이동합니다…';
+        a1Status.className = 'status-msg ok';
+        playSuccessChime();
+        setTimeout(() => showScreen('screen-a2'), 900);
+      } else {
+        a1Status.textContent = '방향 순서가 맞지 않습니다. 다시 확인하세요.';
+        a1Status.className = 'status-msg err';
+        playError();
+        triggerShake(a1Panel);
+      }
+    });
+
+    // =========================================================================
+    // A-2 · 현재 위치 확인 (일반 키패드 + 나침반 회전 숫자 4)
+    // =========================================================================
+    document.getElementById('a2Prompt').textContent = CONFIG.A2_PROMPT_TEXT;
+    const a2Slots = Array.from(document.querySelectorAll('#a2Slots .code-slot'));
+    const a2Status = document.getElementById('a2Status');
+    const a2Panel = document.getElementById('a2Panel');
+    let a2Input = '';
+    let a2Locked = false;
+
+    function renderA2() {
+      a2Slots.forEach((slot, i) => {
+        if (i < a2Input.length) {
+          slot.textContent = a2Input[i];
+          slot.classList.add('filled');
+        } else {
+          slot.textContent = '';
+          slot.classList.remove('filled');
+        }
+      });
+    }
+
+    document.querySelectorAll('#screen-a2 .key-btn[data-num]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (a2Locked || a2Input.length >= CONFIG.A2_CORRECT_CODE.length) return;
+        a2Input += btn.dataset.num;
+        a2Status.textContent = '';
+        a2Status.className = 'status-msg';
+        playClick(540 + Number(btn.dataset.num) * 20, 0.055, 0.08);
+        renderA2();
+      });
+    });
+
+    document.getElementById('a2Undo').addEventListener('click', () => {
+      if (a2Locked || !a2Input.length) return;
+      a2Input = a2Input.slice(0, -1);
+      playClick(340, 0.05, 0.06);
+      renderA2();
+    });
+
+    document.getElementById('a2Submit').addEventListener('click', () => {
+      if (a2Locked) return;
+      if (a2Input === CONFIG.A2_CORRECT_CODE) {
+        a2Locked = true;
+        sendZoneBMail();
+        a2Status.textContent = '현재 위치 확인 완료! B구역 메일함으로 단어가 전송되었습니다.';
+        a2Status.className = 'status-msg ok';
+        playSuccessChime();
+        setTimeout(() => showScreen('screen-a3'), 900);
+      } else {
+        a2Status.textContent = '숫자 4자리 코드가 올바르지 않습니다.';
+        a2Status.className = 'status-msg err';
+        playError();
+        triggerShake(a2Panel);
+      }
+    });
+
+    // 실시간 나침반 센서 + 숫자 '4' 부드러운 회전 루프
+    const digitFour = document.getElementById('digitFour');
+    const compassReadout = document.getElementById('compassReadout');
+    const manualHeading = document.getElementById('manualHeading');
+    let rawHeading = 0;
+    let compassOffset = CONFIG.COMPASS_OFFSET_DEG;
+    let hasAbsoluteSensor = false;
+    let sensorActive = false;
+    let compassListenersAttached = false;
+    let currentAngle = 0;
+    let targetAngle = 0;
+
+    function updateHeadingTarget(deg, sourceLabel) {
+      rawHeading = ((deg % 360) + 360) % 360;
+      const adjusted = ((rawHeading - compassOffset) % 360 + 360) % 360;
+      targetAngle = -adjusted;
+      compassReadout.textContent = `방위각: ${Math.round(adjusted)}° (${sourceLabel})`;
+    }
+
+    function animateDigitFour() {
+      const diff = ((targetAngle - currentAngle + 540) % 360) - 180;
+      if (Math.abs(diff) > 0.05) {
+        currentAngle += diff * 0.16;
+        digitFour.style.transform = `rotate(${currentAngle.toFixed(2)}deg)`;
+      }
+      requestAnimationFrame(animateDigitFour);
+    }
+    requestAnimationFrame(animateDigitFour);
+
+    function handleOrientation(e, isAbs) {
+      if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+        sensorActive = true;
+        updateHeadingTarget(e.webkitCompassHeading, 'iOS 나침반');
+        return;
+      }
+      if (isAbs && typeof e.alpha === 'number') {
+        hasAbsoluteSensor = true;
+        sensorActive = true;
+        updateHeadingTarget((360 - e.alpha) % 360, '절대 방위');
+        return;
+      }
+      if (!isAbs && !hasAbsoluteSensor && typeof e.alpha === 'number') {
+        sensorActive = true;
+        updateHeadingTarget((360 - e.alpha) % 360, '상대 방위');
+      }
+    }
+
+    function attachCompassListeners() {
+      if (compassListenersAttached) return;
+      compassListenersAttached = true;
+      window.addEventListener('deviceorientationabsolute', (e) => handleOrientation(e, true), true);
+      window.addEventListener('deviceorientation', (e) => handleOrientation(e, false), true);
+    }
+
+    document.getElementById('btnEnableCompass').addEventListener('click', async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== 'granted') {
+            compassReadout.textContent = '센서 권한이 거부되었습니다. 수동 슬라이더로 테스트하세요.';
+            return;
+          }
+        }
+        attachCompassListeners();
+        compassReadout.textContent = '센서 연결됨 · 스마트폰을 천천히 돌려 보세요';
+      } catch {
+        compassReadout.textContent = '이 기기에서는 나침반 센서를 사용할 수 없습니다.';
+      }
+    });
+
+    document.getElementById('btnCalibrateNorth').addEventListener('click', () => {
+      compassOffset = rawHeading;
+      updateHeadingTarget(rawHeading, sensorActive ? '영점 보정됨' : '수동 보정됨');
+      playClick(660, 0.06, 0.08);
+    });
+
+    manualHeading.addEventListener('input', () => {
+      updateHeadingTarget(Number(manualHeading.value), '수동 테스트');
+    });
+
+    document.querySelectorAll('.snap-row button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.snap);
+        manualHeading.value = String(val);
+        updateHeadingTarget(val, '수동 스냅');
+        playClick(500, 0.05, 0.06);
+      });
+    });
+
+    // =========================================================================
+    // A-3 · 응답의 선율 (블라인드 피아노)
+    // =========================================================================
+    document.getElementById('a3Prompt').textContent = CONFIG.A3_PROMPT_TEXT;
+    const a3Status = document.getElementById('a3Status');
+    const a3Panel = document.getElementById('a3Panel');
+    let a3Input = [];
+    let a3Locked = false;
+
+    function pressPianoKey(el) {
+      if (!el) return;
+      ensureAudio();
+      const freq = Number(el.dataset.freq);
+      let note = el.dataset.note;
+      playPianoTone(freq);
+
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 160);
+
+      if (a3Locked) return;
+      if (CONFIG.A3_ACCEPT_F_SHARP_AS_F && note === '파#') note = '파';
+
+      if (a3Input.length >= 50) a3Input.shift();
+      a3Input.push(note);
+      a3Status.textContent = '';
+      a3Status.className = 'status-msg';
+    }
+
+    document.querySelectorAll('#pianoBoard .black-key').forEach((key) => {
+      key.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pressPianoKey(key);
+      });
+    });
+
+    document.querySelectorAll('#pianoBoard .white-key').forEach((key) => {
+      key.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        pressPianoKey(key);
+      });
+    });
+
+    document.getElementById('a3Reset').addEventListener('click', () => {
+      if (a3Locked) return;
+      a3Input = [];
+      a3Status.textContent = '';
+      a3Status.className = 'status-msg';
+      playClick(300, 0.06, 0.06);
+    });
+
+    document.getElementById('a3Submit').addEventListener('click', () => {
+      if (a3Locked) return;
+      const ok =
+        a3Input.length === CONFIG.A3_CORRECT_NOTES.length &&
+        a3Input.every((n, i) => n === CONFIG.A3_CORRECT_NOTES[i]);
+
+      if (ok) {
+        a3Locked = true;
+        a3Status.textContent = '선율이 등대에 닿았습니다! 다음 단계로 이동합니다…';
+        a3Status.className = 'status-msg ok';
+        playSuccessChime();
+        setTimeout(() => {
+          showScreen('screen-final');
+          setTimeout(() => finalInput.focus(), 120);
+        }, 900);
+      } else {
+        a3Status.textContent = '계이름 순서가 맞지 않습니다. 초기화 후 다시 연주하세요.';
+        a3Status.className = 'status-msg err';
+        playError();
+        triggerShake(a3Panel);
+      }
+    });
+
+    // =========================================================================
+    // 최종 영어 입력 칸 (문구 없음, 정답: ANCHOR)
+    // =========================================================================
+    const finalPanel = document.getElementById('finalPanel');
+    const finalInput = document.getElementById('finalInput');
+    let finalLocked = false;
+
+    finalInput.addEventListener('input', () => {
+      finalInput.classList.remove('input-error');
+    });
+
+    function submitFinalWord() {
+      if (finalLocked) return;
+      const val = finalInput.value.trim().toUpperCase();
+      if (val === CONFIG.FINAL_CORRECT_WORD) {
+        finalLocked = true;
+        finalInput.classList.remove('input-error');
+        playSuccessChime();
+        setTimeout(() => document.getElementById('victoryModal').classList.add('open'), 400);
+      } else {
+        finalInput.classList.add('input-error');
+        playError();
+        triggerShake(finalPanel);
+      }
+    }
+
+    document.getElementById('finalSubmit').addEventListener('click', submitFinalWord);
+    finalInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitFinalWord();
+      }
+    });
+
+    // =========================================================================
+    // 메일함 연동 (B-2 완료 → A구역 악보 수신 / A-2 완료 → B구역 단어 10개 전송)
+    // =========================================================================
+    const mailBtns = document.querySelectorAll('.mail-btn');
+    const mailToasts = document.querySelectorAll('.mail-toast');
+    const mailModal = document.getElementById('mailModal');
+    const mailEmptyView = document.getElementById('mailEmptyView');
+    const mailListView = document.getElementById('mailListView');
+    const mailDetailView = document.getElementById('mailDetailView');
+    const mailItemBtn = document.getElementById('mailItemBtn');
+    const sheetScroll = document.getElementById('sheetScroll');
+    const btnSheetZoom = document.getElementById('btnSheetZoom');
+    const b2StatusReadout = document.getElementById('b2StatusReadout');
+    const a2SentReadout = document.getElementById('a2SentReadout');
+
+    let b2Solved = false;
+    let mailRead = false;
+    let a2Sent = false;
+    let lastZoneBPayload = null;
+
+    function shuffleWords(list) {
+      const copy = list.map((item) => ({ ...item }));
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function readStoredB2() {
+      try {
+        return window.localStorage.getItem(CONFIG.B2_SYNC_KEY) === 'true';
+      } catch {
+        return false;
+      }
+    }
+
+    function writeStoredB2(solved) {
+      try {
+        if (solved) window.localStorage.setItem(CONFIG.B2_SYNC_KEY, 'true');
+        else window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
+      } catch {
+        // 스토리지 접근이 제한된 환경에서는 현재 탭 상태만 유지
+      }
+    }
+
+    // A-2 완료 시 B구역 메일함으로 섞인 단어 10개 전송
+    function sendZoneBMail() {
+      const payload = {
+        solved: true,
+        read: false,
+        solvedAt: Date.now(),
+        words: shuffleWords(CONFIG.B_MAIL_WORDS)
+      };
+      a2Sent = true;
+      lastZoneBPayload = payload;
+      try {
+        window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify(payload));
+      } catch {
+        // 스토리지 제한 환경에서는 이벤트와 메모리 상태로만 유지
+      }
+      window.dispatchEvent(new CustomEvent('a2-solved', { detail: payload }));
+      renderMailState();
+    }
+
+    function resetZoneBMail() {
+      a2Sent = false;
+      lastZoneBPayload = null;
+      try {
+        window.localStorage.removeItem(CONFIG.A2_SYNC_KEY);
+      } catch {
+        // 무시
+      }
+      renderMailState();
+    }
+
+    function setMailView(view) {
+      mailEmptyView.classList.toggle('active', view === 'empty');
+      mailListView.classList.toggle('active', view === 'list');
+      mailDetailView.classList.toggle('active', view === 'detail');
+      if (view !== 'detail') {
+        sheetScroll.classList.remove('zoomed');
+        btnSheetZoom.textContent = '크게 보기';
+      }
+    }
+
+    function renderMailState() {
+      const hasUnread = b2Solved && !mailRead;
+      mailBtns.forEach((btn) => btn.classList.toggle('has-unread', hasUnread));
+      mailToasts.forEach((toast) => toast.classList.toggle('show', hasUnread));
+      mailItemBtn.classList.toggle('unread', hasUnread);
+
+      if (!b2Solved) {
+        b2StatusReadout.textContent = 'B-2 → A 메일함: 대기 중 (악보 미수신)';
+        if (mailModal.classList.contains('open')) setMailView('empty');
+      } else {
+        b2StatusReadout.textContent = mailRead
+          ? 'B-2 → A 메일함: 완료 (악보 확인함)'
+          : 'B-2 → A 메일함: 완료 (악보 도착)';
+        if (mailModal.classList.contains('open') && mailEmptyView.classList.contains('active')) {
+          setMailView('list');
+        }
+      }
+
+      a2SentReadout.textContent = a2Sent
+        ? 'A-2 → B 메일함: 전송 완료 (섞인 단어 10개)'
+        : 'A-2 → B 메일함: 대기 중 (단어 미전송)';
+    }
+
+    function setB2Solved(solved, fromStorageEvent = false) {
+      const wasSolved = b2Solved;
+      b2Solved = Boolean(solved);
+
+      if (b2Solved && !wasSolved) {
+        mailRead = false;
+        playMailChime();
+      } else if (!b2Solved) {
+        mailRead = false;
+      }
+
+      if (!fromStorageEvent) writeStoredB2(b2Solved);
+      renderMailState();
+    }
+
+    function openMailModal() {
+      playClick(580, 0.055, 0.07);
+      setMailView(b2Solved ? 'list' : 'empty');
+      mailModal.classList.add('open');
+    }
+
+    function closeMailModal() {
+      mailModal.classList.remove('open');
+      sheetScroll.classList.remove('zoomed');
+      btnSheetZoom.textContent = '크게 보기';
+    }
+
+    document.querySelectorAll('.js-open-mail').forEach((el) => {
+      el.addEventListener('click', openMailModal);
+      if (el.classList.contains('mail-toast')) {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openMailModal();
+          }
+        });
+      }
+    });
+
+    mailItemBtn.addEventListener('click', () => {
+      if (!b2Solved) return;
+      mailRead = true;
+      playClick(640, 0.06, 0.07);
+      renderMailState();
+      setMailView('detail');
+    });
+
+    btnSheetZoom.addEventListener('click', () => {
+      const isZoomed = sheetScroll.classList.toggle('zoomed');
+      btnSheetZoom.textContent = isZoomed ? '화면 맞춤' : '크게 보기';
+    });
+
+    document.getElementById('btnMailBack').addEventListener('click', () => {
+      playClick(420, 0.05, 0.06);
+      setMailView('list');
+    });
+
+    document.getElementById('btnCloseMail').addEventListener('click', closeMailModal);
+    document.getElementById('btnCloseMailFooter').addEventListener('click', closeMailModal);
+    mailModal.addEventListener('click', (e) => {
+      if (e.target === mailModal) closeMailModal();
+    });
+
+    document.getElementById('btnSimulateB2').addEventListener('click', () => {
+      setB2Solved(true);
+    });
+    document.getElementById('btnResetB2').addEventListener('click', () => {
+      setB2Solved(false);
+      playClick(300, 0.06, 0.06);
+    });
+
+    // 다른 탭/창의 B-2 완료 신호 및 외부 호출 연동
+    window.addEventListener('storage', (e) => {
+      if (e.key === CONFIG.B2_SYNC_KEY) {
+        setB2Solved(e.newValue === 'true', true);
+      }
+      if (e.key === CONFIG.A2_SYNC_KEY) {
+        a2Sent = Boolean(e.newValue);
+        renderMailState();
+      }
+    });
+    window.addEventListener('b2-solved', () => setB2Solved(true, false));
+    window.markB2Solved = () => setB2Solved(true, false);
+    window.resetB2Solved = () => setB2Solved(false, false);
+    window.markA2Solved = () => sendZoneBMail();
+    window.resetA2Solved = () => resetZoneBMail();
+    window.getZoneBMailPayload = () => lastZoneBPayload;
+
+    // 초기 진입 시 URL 파라미터(?b2=1) 또는 저장된 연동 상태 확인
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlSolved = params.get('b2') === '1' || params.get('b2Solved') === 'true';
+      if (urlSolved || readStoredB2()) {
+        b2Solved = true;
+      }
+      const savedA2 = window.localStorage.getItem(CONFIG.A2_SYNC_KEY);
+      if (savedA2) {
+        lastZoneBPayload = JSON.parse(savedA2);
+        a2Sent = Boolean(lastZoneBPayload && lastZoneBPayload.solved);
+      }
+    } catch {
+      // URL/스토리지 파싱 불가 시 기본 대기 상태로 유지
+    }
+    renderMailState();
+
+    // =========================================================================
+    // PC 테스트용 키보드 단축키
+    // =========================================================================
+    document.addEventListener('keydown', (e) => {
+      if (mailModal.classList.contains('open') || document.getElementById('victoryModal').classList.contains('open')) {
+        if (e.key === 'Escape' && mailModal.classList.contains('open')) closeMailModal();
+        return;
+      }
+      const active = document.querySelector('.screen.active')?.id;
+      if (active === 'screen-a1') {
+        const map = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' };
+        if (map[e.key]) {
+          e.preventDefault();
+          pushA1(map[e.key]);
+        } else if (e.key === 'Backspace') {
+          document.getElementById('a1Undo').click();
+        } else if (e.key === 'Escape') {
+          document.getElementById('a1Reset').click();
+        } else if (e.key === 'Enter') {
+          document.getElementById('a1Submit').click();
+        }
+      } else if (active === 'screen-a2') {
+        if (/^[0-9]$/.test(e.key)) {
+          document.querySelector(`#screen-a2 .key-btn[data-num="${e.key}"]`)?.click();
+        } else if (e.key === 'Backspace') {
+          document.getElementById('a2Undo').click();
+        } else if (e.key === 'Enter') {
+          document.getElementById('a2Submit').click();
+        }
+      } else if (active === 'screen-a3') {
+        const whiteKeys = document.querySelectorAll('#pianoBoard .white-key');
+        const idx = 'asdfghjk'.indexOf(e.key.toLowerCase());
+        if (idx !== -1 && !e.repeat) {
+          pressPianoKey(whiteKeys[idx]);
+        } else if (e.key === 'Escape') {
+          document.getElementById('a3Reset').click();
+        } else if (e.key === 'Enter') {
+          document.getElementById('a3Submit').click();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 처음부터 다시 테스트
+    // =========================================================================
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      document.getElementById('victoryModal').classList.remove('open');
+      closeMailModal();
+      setB2Solved(false);
+      resetZoneBMail();
+      a1Input = []; a1Locked = false; lockDial.classList.remove('unlocked'); a1Status.textContent = ''; a1Status.className = 'status-msg'; renderA1();
+      a2Input = ''; a2Locked = false; a2Status.textContent = ''; a2Status.className = 'status-msg'; renderA2();
+      a3Input = []; a3Locked = false; a3Status.textContent = ''; a3Status.className = 'status-msg';
+      finalInput.value = ''; finalLocked = false; finalInput.classList.remove('input-error');
+      showScreen('screen-intro');
+    });
+  </script>
+</body>
+</html>
