@@ -1234,6 +1234,51 @@
       box-shadow: none;
       transform: none;
     }
+    .clear-time-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(6, 14, 26, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.34);
+    }
+
+    .clear-time-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .clear-time-value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--gold-bright);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .verse {
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #dbeafe;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: rgba(15, 31, 53, 0.72);
+      border-left: 3px solid var(--gold);
+      word-break: keep-all;
+    }
+
+    .verse cite {
+      display: block;
+      margin-top: 6px;
+      font-style: normal;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
   </style>
 </head>
 <body>
@@ -1588,29 +1633,7 @@
       </div>
 
       <!-- 진행자 확인 · 제어 서랍 (기본 접힘: 메인 화면에는 등대만 노출) -->
-      <details class="sync-drawer subtle-drawer">
-        <summary><span>진행자 확인 · 테스트</span><span>▾</span></summary>
-        <div class="drawer-body">
-          <div class="sync-readout" style="color:var(--gold-bright); font-weight:700;">
-            현재 송출 모스부호 확인 (ANCHOR)
-          </div>
-          <div id="morseRefGrid" class="morse-ref-grid"></div>
-          <div class="btn-row">
-            <button id="btnMorseToggle" class="btn-sub" type="button">일시정지</button>
-            <button id="btnMorseRestart" class="btn-sub" type="button">처음부터 다시</button>
-          </div>
-          <button id="btnMorseSound" class="btn-sub" type="button">신호음 켜기 (660Hz)</button>
-          <div class="speed-row" role="group" aria-label="등대 점멸 속도">
-            <button class="speed-btn" data-unit="440" type="button">느리게</button>
-            <button class="speed-btn active" data-unit="320" type="button">보통</button>
-            <button class="speed-btn" data-unit="200" type="button">빠르게</button>
-          </div>
-          <div class="btn-row">
-            <button id="btnRetryB3" class="btn-sub" type="button">B-3 다시 풀기</button>
-            <button id="btnBackIntro" class="btn-sub" type="button">처음 화면으로</button>
-          </div>
-        </div>
-      </details>
+      
     </section>
   </main>
 
@@ -1693,6 +1716,8 @@
       BROKER_URL: 'wss://broker.emqx.io:8084/mqtt',
       ROOM_CODE: 'souls-anchor-2026-k7m4p9',
       B2_SYNC_KEY: 'souls_anchor_b2_solved',
+      TIMER_SYNC_KEY: 'souls_anchor_started_at',
+      CLEAR_SYNC_KEY: 'souls_anchor_cleared',
 
       // A-2 완료 시 B구역 메일함으로 수신될 기본 단어 10개
       DEFAULT_B_MAIL_WORDS: [
@@ -1747,6 +1772,7 @@
     document.getElementById('btnStart').addEventListener('click', () => {
       if (typeof canStartGame === 'function' && !canStartGame()) return;
       ensureAudio();
+      markGameStarted();
       playTone(540, 660, 0.08, 0.09, 'triangle');
       showScreen('screen-b1');
     });
@@ -2344,7 +2370,7 @@
       }
       if (resetToStart) morseStepIdx = 0;
       morsePlaying = true;
-      btnMorseToggle.textContent = '일시정지';
+      if (btnMorseToggle) btnMorseToggle.textContent = '일시정지';
       setMorseLamp(false);
       morseTimer = setTimeout(runNextMorseStep, resetToStart ? 240 : 60);
     }
@@ -2356,7 +2382,7 @@
         morseTimer = null;
       }
       setMorseLamp(false);
-      btnMorseToggle.textContent = '계속 재생';
+      if (btnMorseToggle) btnMorseToggle.textContent = '계속 재생';
     }
 
     function stopMorseBeacon() {
@@ -2368,50 +2394,10 @@
       setMorseLamp(false);
       highlightMorseLetter(-1, true);
       morseStepIdx = 0;
-      btnMorseToggle.textContent = '일시정지';
+      if (btnMorseToggle) btnMorseToggle.textContent = '일시정지';
     }
 
-    btnMorseToggle.addEventListener('click', () => {
-      ensureAudio();
-      if (morsePlaying) pauseMorseBeacon();
-      else startMorseBeacon(false);
-    });
-
-    btnMorseRestart.addEventListener('click', () => {
-      ensureAudio();
-      startMorseBeacon(true);
-    });
-
-    btnMorseSound.addEventListener('click', () => {
-      ensureAudio();
-      morseSoundOn = !morseSoundOn;
-      btnMorseSound.textContent = morseSoundOn ? '신호음 끄기 (660Hz)' : '신호음 켜기 (660Hz)';
-      if (!morseSoundOn) stopMorseTone();
-      else if (morsePlaying && beaconStage.classList.contains('lit')) startMorseTone();
-    });
-
-    speedBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        morseUnitMs = Number(btn.dataset.unit) || 320;
-        speedBtns.forEach((b) => b.classList.toggle('active', b === btn));
-        if (morsePlaying) startMorseBeacon(true);
-      });
-    });
-
-    document.getElementById('btnRetryB3').addEventListener('click', () => {
-      stopMorseBeacon();
-      resetB3Lock(true);
-      showScreen('screen-b3');
-    });
-
-    document.getElementById('btnBackIntro').addEventListener('click', () => {
-      stopMorseBeacon();
-      resetB1Lock(false);
-      resetB2Breakers(false);
-      resetB3Lock(true);
-      clearB2SentSignal();
-      showScreen('screen-intro');
-    });
+   
 
     // =========================================================================
     // B구역 메일함 연동 (A-2 완료 → B구역 단어 10개 수신 / B-2 완료 → A구역 악보 전송)
@@ -2427,6 +2413,37 @@
     const TOPIC_BASE = `souls_anchor/${ACTIVE_ROOM}`;
     const TOPIC_A2 = `${TOPIC_BASE}/event/a2`;
     const TOPIC_B2 = `${TOPIC_BASE}/event/b2`;
+    const TOPIC_TIMER = `${TOPIC_BASE}/event/timer`;
+    const TOPIC_CLEAR = `${TOPIC_BASE}/event/clear`;
+    let gameStartedAt = null;
+
+    function formatElapsed(ms) {
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '--:--';
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function markGameStarted() {
+      if (gameStartedAt) return;
+      gameStartedAt = Date.now();
+      try {
+        window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt));
+      } catch {}
+      publishRetained(TOPIC_TIMER, { startedAt: gameStartedAt, by: 'B' });
+    }
+
+    function openBVictoryModal(elapsedMs) {
+      if (typeof stopMorseBeacon === 'function') stopMorseBeacon();
+      if (typeof closeBMail === 'function') closeBMail();
+      const el = document.getElementById('bClearTimeValue');
+      if (el) el.textContent = formatElapsed(elapsedMs);
+      playUnlockChime();
+      document.getElementById('bVictoryModal').classList.add('open');
+    }
     const CLIENT_ID = `${MY_ROLE}-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
     const MY_PRESENCE_TOPIC = `${TOPIC_BASE}/presence/${MY_ROLE}/${CLIENT_ID}`;
 
@@ -2541,6 +2558,8 @@
         peers[MY_ROLE].set(CLIENT_ID, Date.now());
         mqttClient.subscribe(`${TOPIC_BASE}/presence/+/+`, { qos: 0 });
         mqttClient.subscribe(TOPIC_A2, { qos: 1 });
+        mqttClient.subscribe(TOPIC_TIMER, { qos: 1 });
+        mqttClient.subscribe(TOPIC_CLEAR, { qos: 1 });
         publishPresence();
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(publishPresence, HEARTBEAT_MS);
@@ -2602,6 +2621,39 @@
           }
         }
       });
+
+      if (topic === TOPIC_TIMER) {
+          if (!text) {
+            gameStartedAt = null;
+            try { window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY); } catch {}
+            return;
+          }
+          try {
+            const data = JSON.parse(text);
+            if (data && Number.isFinite(data.startedAt)) {
+              gameStartedAt = data.startedAt;
+              try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+            }
+          } catch {}
+          return;
+        }
+
+        if (topic === TOPIC_CLEAR) {
+          if (!text) {
+            try { window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY); } catch {}
+            document.getElementById('bVictoryModal').classList.remove('open');
+            return;
+          }
+          try {
+            const data = JSON.parse(text);
+            if (data && data.cleared === true) {
+              const elapsedMs = typeof data.elapsedMs === 'number'
+                ? data.elapsedMs
+                : (gameStartedAt && data.clearedAt ? Math.max(0, data.clearedAt - gameStartedAt) : null);
+              openBVictoryModal(elapsedMs);
+            }
+          } catch {}
+        }
 
       window.addEventListener('pagehide', clearMyPresence);
       window.addEventListener('beforeunload', clearMyPresence);
@@ -2845,6 +2897,8 @@
     // 페이지 로드 시 저장된 A-2/B-2 연동 상태 확인
     window.addEventListener('load', () => {
       try {
+        const savedStart = Number(window.localStorage.getItem(CONFIG.TIMER_SYNC_KEY));
+        if (Number.isFinite(savedStart) && savedStart > 0) gameStartedAt = savedStart;
         const params = new URLSearchParams(window.location.search);
         const savedA2 = window.localStorage.getItem(CONFIG.A2_SYNC_KEY);
         if (savedA2) {
@@ -2859,6 +2913,40 @@
       }
       renderBMailState();
     });
+    document.getElementById('btnBRestart').addEventListener('click', () => {
+      document.getElementById('bVictoryModal').classList.remove('open');
+      if (typeof stopMorseBeacon === 'function') stopMorseBeacon();
+      gameStartedAt = null;
+      try {
+        window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY);
+      } catch {}
+      publishRetained(TOPIC_TIMER, null);
+      publishRetained(TOPIC_CLEAR, null);
+      publishRetained(TOPIC_A2, null);
+      publishRetained(TOPIC_B2, null);
+      resetMailSync();
+      resetB1Lock(false);
+      resetB2Breakers(false);
+      resetB3Lock(false);
+      showScreen('screen-intro');
+    });
   </script>
+  <!-- 최종 클리어 모달 (A구역 클리어 신호 수신 시 자동 전환) -->
+  <div id="bVictoryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bVictoryTitle">
+    <div class="modal" style="text-align:center;">
+      <span class="badge" style="align-self:center;">MISSION COMPLETE</span>
+      <h2 id="bVictoryTitle">영혼의 닻이 내려졌습니다</h2>
+      <div class="clear-time-box">
+        <span class="clear-time-label">클리어 시간</span>
+        <strong id="bClearTimeValue" class="clear-time-value">00:00</strong>
+      </div>
+      <div class="verse">
+        “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
+        <cite>히브리서 6:19</cite>
+      </div>
+      <button id="btnBRestart" class="btn-primary" type="button">처음 화면으로</button>
+    </div>
+  </div>
 </body>
 </html>
