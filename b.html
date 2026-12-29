@@ -2457,21 +2457,6 @@
       renderBMailState();
     }
 
-      if (!fromStorage) {
-        try {
-          window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify({
-            solved: true,
-            read: false,
-            solvedAt: Date.now(),
-            words: bMailWords
-          }));
-        } catch {
-          // 스토리지 제한 환경에서는 현재 탭 메모리 상태만 유지
-        }
-      }
-      renderBMailState();
-    }
-
     function resetMailSync() {
       a2Solved = false;
       bMailRead = false;
