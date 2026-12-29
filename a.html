@@ -2104,7 +2104,7 @@
       }
     });
 
-    // 실시간 나침반 센서 + 숫자 '4' 부드러운 회전 루프
+   // 실시간 나침반 센서 + 숫자 '4' 부드러운 회전 루프
     const digitFour = document.getElementById('digitFour');
     const compassReadout = document.getElementById('compassReadout');
     const manualHeading = document.getElementById('manualHeading');
@@ -2116,14 +2116,19 @@
     let currentAngle = 0;
     let targetAngle = 0;
 
+    function setCompassText(msg) {
+      if (compassReadout) compassReadout.textContent = msg;
+    }
+
     function updateHeadingTarget(deg, sourceLabel) {
       rawHeading = ((deg % 360) + 360) % 360;
       const adjusted = ((rawHeading - compassOffset) % 360 + 360) % 360;
       targetAngle = -adjusted;
-      compassReadout.textContent = `방위각: ${Math.round(adjusted)}° (${sourceLabel})`;
+      setCompassText(`방위각: ${Math.round(adjusted)}° (${sourceLabel})`);
     }
 
     function animateDigitFour() {
+      if (!digitFour) return;
       const diff = ((targetAngle - currentAngle + 540) % 360) - 180;
       if (Math.abs(diff) > 0.05) {
         currentAngle += diff * 0.16;
@@ -2158,36 +2163,44 @@
       window.addEventListener('deviceorientation', (e) => handleOrientation(e, false), true);
     }
 
-    document.getElementById('btnEnableCompass').addEventListener('click', async () => {
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const perm = await DeviceOrientationEvent.requestPermission();
-          if (perm !== 'granted') {
-            compassReadout.textContent = '센서 권한이 거부되었습니다. 수동 슬라이더로 테스트하세요.';
-            return;
+    const btnEnableCompass = document.getElementById('btnEnableCompass');
+    if (btnEnableCompass) {
+      btnEnableCompass.addEventListener('click', async () => {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const perm = await DeviceOrientationEvent.requestPermission();
+            if (perm !== 'granted') {
+              setCompassText('센서 권한이 거부되었습니다. 수동 슬라이더로 테스트하세요.');
+              return;
+            }
           }
+          attachCompassListeners();
+          setCompassText('센서 연결됨 · 스마트폰을 천천히 돌려 보세요');
+        } catch {
+          setCompassText('이 기기에서는 나침반 센서를 사용할 수 없습니다.');
         }
-        attachCompassListeners();
-        compassReadout.textContent = '센서 연결됨 · 스마트폰을 천천히 돌려 보세요';
-      } catch {
-        compassReadout.textContent = '이 기기에서는 나침반 센서를 사용할 수 없습니다.';
-      }
-    });
+      });
+    }
 
-    document.getElementById('btnCalibrateNorth').addEventListener('click', () => {
-      compassOffset = rawHeading;
-      updateHeadingTarget(rawHeading, sensorActive ? '영점 보정됨' : '수동 보정됨');
-      playClick(660, 0.06, 0.08);
-    });
+    const btnCalibrateNorth = document.getElementById('btnCalibrateNorth');
+    if (btnCalibrateNorth) {
+      btnCalibrateNorth.addEventListener('click', () => {
+        compassOffset = rawHeading;
+        updateHeadingTarget(rawHeading, sensorActive ? '영점 보정됨' : '수동 보정됨');
+        playClick(660, 0.06, 0.08);
+      });
+    }
 
-    manualHeading.addEventListener('input', () => {
-      updateHeadingTarget(Number(manualHeading.value), '수동 테스트');
-    });
+    if (manualHeading) {
+      manualHeading.addEventListener('input', () => {
+        updateHeadingTarget(Number(manualHeading.value), '수동 테스트');
+      });
+    }
 
     document.querySelectorAll('.snap-row button').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = Number(btn.dataset.snap);
-        manualHeading.value = String(val);
+        if (manualHeading) manualHeading.value = String(val);
         updateHeadingTarget(val, '수동 스냅');
         playClick(500, 0.05, 0.06);
       });
