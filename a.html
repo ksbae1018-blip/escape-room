@@ -987,6 +987,31 @@
       box-shadow: none;
       transform: none;
     }
+    .clear-time-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(6, 14, 26, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.34);
+    }
+
+    .clear-time-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .clear-time-value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--gold-bright);
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body>
@@ -1127,23 +1152,6 @@
         </div>
 
         <div id="a2Status" class="status-msg"></div>
-        <details class="sensor-drawer">
-       <summary><span>센서 · 테스트</span><span>▾</span></summary>
-       <div class="drawer-body">
-         <div id="compassReadout" class="sensor-readout">방위각: 0° (수동 대기)</div>
-         <div class="btn-row">
-           <button id="btnEnableCompass" class="btn-sub" type="button">나침반 센서 켜기</button>
-           <button id="btnCalibrateNorth" class="btn-sub" type="button">현재 방향 영점</button>
-         </div>
-         <input id="manualHeading" type="range" min="0" max="360" value="0" aria-label="수동 방위각 테스트" />
-         <div class="snap-row">
-           <button data-snap="0" type="button">북 0°</button>
-           <button data-snap="90" type="button">동 90°</button>
-           <button data-snap="180" type="button">남 180°</button>
-           <button data-snap="270" type="button">서 270°</button>
-         </div>
-       </div>
-     </details>
       </div>
     </section>
 
@@ -1201,18 +1209,7 @@
         <button id="a3Submit" class="btn-primary" type="button">연주 확인</button>
         <div id="a3Status" class="status-msg"></div>
 
-        <!-- B-2 연동 상태 확인 및 테스트 패널 -->
-        <details class="sensor-drawer" id="b2TestDrawer">
-          <summary><span>연동 · 테스트</span><span>▾</span></summary>
-          <div class="drawer-body">
-            <div id="b2StatusReadout" class="sensor-readout">B-2 → A 메일함: 대기 중 (악보 미수신)</div>
-            <div id="a2SentReadout" class="sensor-readout">A-2 → B 메일함: 대기 중 (단어 미전송)</div>
-            <div class="btn-row">
-              <button id="btnSimulateB2" class="btn-sub" type="button">B-2 완료 (악보 수신)</button>
-              <button id="btnResetB2" class="btn-sub" type="button">메일함 초기화</button>
-            </div>
-          </div>
-        </details>
+        
       </div>
     </section>
 
@@ -1239,6 +1236,10 @@
     <div class="modal">
       <span class="badge" style="align-self:center;">MISSION COMPLETE</span>
       <h2 id="victoryTitle">영혼의 닻이 내려졌습니다</h2>
+      <div class="clear-time-box">
+        <span class="clear-time-label">클리어 시간</span>
+        <strong id="clearTimeValue" class="clear-time-value">00:00</strong>
+      </div>
       <div class="verse">
         “우리가 이 소망을 가지고 있는 것은 영혼의 닻 같아서 튼튼하고 견고하여 휘장 안에 들어 가나니”
         <cite>히브리서 6:19</cite>
@@ -1839,6 +1840,8 @@
 
       // A-2 완료 → B구역 메일함(단어 10개) 전송용 localStorage 키
       A2_SYNC_KEY: 'souls_anchor_a2_solved',
+      TIMER_SYNC_KEY: 'souls_anchor_started_at',
+      CLEAR_SYNC_KEY: 'souls_anchor_cleared',
       BROKER_URL: 'wss://broker.emqx.io:8084/mqtt',
       ROOM_CODE: 'souls-anchor-2026-k7m4p9',
 
@@ -1969,6 +1972,8 @@
     document.getElementById('btnStart').addEventListener('click', () => {
       if (typeof canStartGame === 'function' && !canStartGame()) return;
       ensureAudio();
+      requestCompassPermission();
+      markGameStarted();
       playClick(620, 0.08, 0.09);
       showScreen('screen-a1');
     });
@@ -2121,27 +2126,18 @@
       }
     });
 
-   // 실시간 나침반 센서 + 숫자 '4' 부드러운 회전 루프
+   // 실시간 나침반 센서 + 숫자 '4' 부드러운 회전 루프 (테스트 UI 제거판)
     const digitFour = document.getElementById('digitFour');
-    const compassReadout = document.getElementById('compassReadout');
-    const manualHeading = document.getElementById('manualHeading');
-    let rawHeading = 0;
     let compassOffset = CONFIG.COMPASS_OFFSET_DEG;
     let hasAbsoluteSensor = false;
-    let sensorActive = false;
     let compassListenersAttached = false;
     let currentAngle = 0;
     let targetAngle = 0;
 
-    function setCompassText(msg) {
-      if (compassReadout) compassReadout.textContent = msg;
-    }
-
-    function updateHeadingTarget(deg, sourceLabel) {
-      rawHeading = ((deg % 360) + 360) % 360;
-      const adjusted = ((rawHeading - compassOffset) % 360 + 360) % 360;
+    function updateHeadingTarget(deg) {
+      const raw = ((deg % 360) + 360) % 360;
+      const adjusted = ((raw - compassOffset) % 360 + 360) % 360;
       targetAngle = -adjusted;
-      setCompassText(`방위각: ${Math.round(adjusted)}° (${sourceLabel})`);
     }
 
     function animateDigitFour() {
@@ -2157,19 +2153,16 @@
 
     function handleOrientation(e, isAbs) {
       if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
-        sensorActive = true;
-        updateHeadingTarget(e.webkitCompassHeading, 'iOS 나침반');
+        updateHeadingTarget(e.webkitCompassHeading);
         return;
       }
       if (isAbs && typeof e.alpha === 'number') {
         hasAbsoluteSensor = true;
-        sensorActive = true;
-        updateHeadingTarget((360 - e.alpha) % 360, '절대 방위');
+        updateHeadingTarget((360 - e.alpha) % 360);
         return;
       }
       if (!isAbs && !hasAbsoluteSensor && typeof e.alpha === 'number') {
-        sensorActive = true;
-        updateHeadingTarget((360 - e.alpha) % 360, '상대 방위');
+        updateHeadingTarget((360 - e.alpha) % 360);
       }
     }
 
@@ -2180,48 +2173,21 @@
       window.addEventListener('deviceorientation', (e) => handleOrientation(e, false), true);
     }
 
-    const btnEnableCompass = document.getElementById('btnEnableCompass');
-    if (btnEnableCompass) {
-      btnEnableCompass.addEventListener('click', async () => {
-        try {
-          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-            const perm = await DeviceOrientationEvent.requestPermission();
-            if (perm !== 'granted') {
-              setCompassText('센서 권한이 거부되었습니다. 수동 슬라이더로 테스트하세요.');
-              return;
-            }
-          }
-          attachCompassListeners();
-          setCompassText('센서 연결됨 · 스마트폰을 천천히 돌려 보세요');
-        } catch {
-          setCompassText('이 기기에서는 나침반 센서를 사용할 수 없습니다.');
+    function requestCompassPermission() {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission()
+            .then((perm) => {
+              if (perm === 'granted') attachCompassListeners();
+            })
+            .catch(() => {});
+          return;
         }
-      });
+        attachCompassListeners();
+      } catch {
+        // 센서 미지원 기기 무시
+      }
     }
-
-    const btnCalibrateNorth = document.getElementById('btnCalibrateNorth');
-    if (btnCalibrateNorth) {
-      btnCalibrateNorth.addEventListener('click', () => {
-        compassOffset = rawHeading;
-        updateHeadingTarget(rawHeading, sensorActive ? '영점 보정됨' : '수동 보정됨');
-        playClick(660, 0.06, 0.08);
-      });
-    }
-
-    if (manualHeading) {
-      manualHeading.addEventListener('input', () => {
-        updateHeadingTarget(Number(manualHeading.value), '수동 테스트');
-      });
-    }
-
-    document.querySelectorAll('.snap-row button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = Number(btn.dataset.snap);
-        if (manualHeading) manualHeading.value = String(val);
-        updateHeadingTarget(val, '수동 스냅');
-        playClick(500, 0.05, 0.06);
-      });
-    });
 
     // =========================================================================
     // A-3 · 응답의 선율 (블라인드 피아노)
@@ -2315,7 +2281,14 @@
         finalLocked = true;
         finalInput.classList.remove('input-error');
         playSuccessChime();
-        setTimeout(() => document.getElementById('victoryModal').classList.add('open'), 400);
+        const clearedAt = Date.now();
+        const elapsedMs = gameStartedAt ? Math.max(0, clearedAt - gameStartedAt) : null;
+        const payload = { cleared: true, clearedAt, elapsedMs, startedAt: gameStartedAt };
+        try {
+          window.localStorage.setItem(CONFIG.CLEAR_SYNC_KEY, JSON.stringify(payload));
+        } catch {}
+        publishRetained(TOPIC_CLEAR, payload);
+        setTimeout(() => openVictoryModal(elapsedMs), 400);
       } else {
         finalInput.classList.add('input-error');
         playError();
@@ -2345,6 +2318,44 @@
     const TOPIC_BASE = `souls_anchor/${ACTIVE_ROOM}`;
     const TOPIC_A2 = `${TOPIC_BASE}/event/a2`;
     const TOPIC_B2 = `${TOPIC_BASE}/event/b2`;
+    const TOPIC_TIMER = `${TOPIC_BASE}/event/timer`;
+    const TOPIC_CLEAR = `${TOPIC_BASE}/event/clear`;
+    let gameStartedAt = null;
+
+    function formatElapsed(ms) {
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '--:--';
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function markGameStarted() {
+      if (gameStartedAt) return;
+      gameStartedAt = Date.now();
+      try {
+        window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt));
+      } catch {}
+      publishRetained(TOPIC_TIMER, { startedAt: gameStartedAt, by: MY_ROLE });
+    }
+
+    function resetTimerAndClear() {
+      gameStartedAt = null;
+      try {
+        window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY);
+        window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY);
+      } catch {}
+      publishRetained(TOPIC_TIMER, null);
+      publishRetained(TOPIC_CLEAR, null);
+    }
+
+    function openVictoryModal(elapsedMs) {
+      const el = document.getElementById('clearTimeValue');
+      if (el) el.textContent = formatElapsed(elapsedMs);
+      document.getElementById('victoryModal').classList.add('open');
+    }
     const CLIENT_ID = `${MY_ROLE}-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
     const MY_PRESENCE_TOPIC = `${TOPIC_BASE}/presence/${MY_ROLE}/${CLIENT_ID}`;
 
@@ -2459,6 +2470,8 @@
         peers[MY_ROLE].set(CLIENT_ID, Date.now());
         mqttClient.subscribe(`${TOPIC_BASE}/presence/+/+`, { qos: 0 });
         mqttClient.subscribe(TOPIC_B2, { qos: 1 });
+        mqttClient.subscribe(TOPIC_TIMER, { qos: 1 });
+        mqttClient.subscribe(TOPIC_CLEAR, { qos: 1 });
         publishPresence();
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(publishPresence, HEARTBEAT_MS);
@@ -2515,6 +2528,27 @@
           }
         }
       });
+
+      if (topic === TOPIC_TIMER) {
+          if (!text) {
+            gameStartedAt = null;
+            try { window.localStorage.removeItem(CONFIG.TIMER_SYNC_KEY); } catch {}
+            return;
+          }
+          try {
+            const data = JSON.parse(text);
+            if (data && Number.isFinite(data.startedAt)) {
+              gameStartedAt = data.startedAt;
+              try { window.localStorage.setItem(CONFIG.TIMER_SYNC_KEY, String(gameStartedAt)); } catch {}
+            }
+          } catch {}
+          return;
+        }
+
+        if (topic === TOPIC_CLEAR && !text) {
+          try { window.localStorage.removeItem(CONFIG.CLEAR_SYNC_KEY); } catch {}
+          document.getElementById('victoryModal').classList.remove('open');
+        }
 
       window.addEventListener('pagehide', clearMyPresence);
       window.addEventListener('beforeunload', clearMyPresence);
@@ -2716,6 +2750,10 @@
       // 무시
     }
     renderMailState();
+    try {
+      const savedStart = Number(window.localStorage.getItem(CONFIG.TIMER_SYNC_KEY));
+      if (Number.isFinite(savedStart) && savedStart > 0) gameStartedAt = savedStart;
+    } catch {}
     renderLobbyState();
     initRealtimeSync();
 
@@ -2769,6 +2807,7 @@
       closeMailModal();
       setB2Solved(false);
       resetZoneBMail();
+      resetTimerAndClear();
       a1Input = []; a1Locked = false; lockDial.classList.remove('unlocked'); a1Status.textContent = ''; a1Status.className = 'status-msg'; renderA1();
       a2Input = ''; a2Locked = false; a2Status.textContent = ''; a2Status.className = 'status-msg'; renderA2();
       a3Input = []; a3Locked = false; a3Status.textContent = ''; a3Status.className = 'status-msg';
