@@ -1856,6 +1856,14 @@
       const target = document.getElementById(id);
       if (target) target.classList.add('active');
       window.scrollTo({ top: 0, behavior: 'auto' });
+
+      // 화면 전환 시 메일함 표시 상태 갱신 (A-3 진입 시에만 메일 노출)
+      if (typeof renderMailState === 'function') {
+        renderMailState();
+        if (id === 'screen-a3' && b2Solved && !mailRead) {
+          playMailChime();
+        }
+      }
     }
 
     function triggerShake(el) {
@@ -2300,23 +2308,33 @@
         btnSheetZoom.textContent = '크게 보기';
       }
     }
+    
+    function isA3Active() {
+      return document.getElementById('screen-a3')?.classList.contains('active');
+    }
 
+    function isMailAvailable() {
+      return b2Solved && isA3Active();
+    }
+    
     function renderMailState() {
-      const hasUnread = b2Solved && !mailRead;
+      const available = isMailAvailable();
+      const hasUnread = available && !mailRead;
       mailBtns.forEach((btn) => btn.classList.toggle('has-unread', hasUnread));
       mailToasts.forEach((toast) => toast.classList.toggle('show', hasUnread));
       mailItemBtn.classList.toggle('unread', hasUnread);
 
       if (!b2Solved) {
         b2StatusReadout.textContent = 'B-2 → A 메일함: 대기 중 (악보 미수신)';
-        if (mailModal.classList.contains('open')) setMailView('empty');
       } else {
         b2StatusReadout.textContent = mailRead
           ? 'B-2 → A 메일함: 완료 (악보 확인함)'
           : 'B-2 → A 메일함: 완료 (악보 도착)';
-        if (mailModal.classList.contains('open') && mailEmptyView.classList.contains('active')) {
-          setMailView('list');
-        }
+      }
+
+      if (mailModal.classList.contains('open')) {
+        if (!available) setMailView('empty');
+        else if (mailEmptyView.classList.contains('active')) setMailView('list');
       }
 
       a2SentReadout.textContent = a2Sent
@@ -2330,7 +2348,7 @@
 
       if (b2Solved && !wasSolved) {
         mailRead = false;
-        playMailChime();
+        if (isA3Active()) playMailChime();
       } else if (!b2Solved) {
         mailRead = false;
       }
@@ -2341,7 +2359,7 @@
 
     function openMailModal() {
       playClick(580, 0.055, 0.07);
-      setMailView(b2Solved ? 'list' : 'empty');
+      setMailView(isMailAvailable() ? 'list' : 'empty');
       mailModal.classList.add('open');
     }
 
@@ -2364,7 +2382,7 @@
     });
 
     mailItemBtn.addEventListener('click', () => {
-      if (!b2Solved) return;
+      if (!isMailAvailable()) return;
       mailRead = true;
       playClick(640, 0.06, 0.07);
       renderMailState();
