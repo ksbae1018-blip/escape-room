@@ -1127,6 +1127,23 @@
         </div>
 
         <div id="a2Status" class="status-msg"></div>
+        <details class="sensor-drawer">
+       <summary><span>센서 · 테스트</span><span>▾</span></summary>
+       <div class="drawer-body">
+         <div id="compassReadout" class="sensor-readout">방위각: 0° (수동 대기)</div>
+         <div class="btn-row">
+           <button id="btnEnableCompass" class="btn-sub" type="button">나침반 센서 켜기</button>
+           <button id="btnCalibrateNorth" class="btn-sub" type="button">현재 방향 영점</button>
+         </div>
+         <input id="manualHeading" type="range" min="0" max="360" value="0" aria-label="수동 방위각 테스트" />
+         <div class="snap-row">
+           <button data-snap="0" type="button">북 0°</button>
+           <button data-snap="90" type="button">동 90°</button>
+           <button data-snap="180" type="button">남 180°</button>
+           <button data-snap="270" type="button">서 270°</button>
+         </div>
+       </div>
+     </details>
       </div>
     </section>
 
