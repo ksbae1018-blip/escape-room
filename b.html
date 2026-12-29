@@ -1154,6 +1154,86 @@
       font-weight: 600;
       color: var(--muted);
     }
+    /* 실시간 접속 대기 박스 및 진행 버튼 비활성 상태 */
+    .lobby-box {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(6, 14, 26, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+    }
+
+    .lobby-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .lobby-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      background: rgba(15, 29, 49, 0.85);
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .lobby-pill.ready {
+      border-color: rgba(92, 201, 160, 0.65);
+      background: rgba(16, 62, 50, 0.45);
+      color: #a7f3d0;
+    }
+
+    .lobby-pill.over {
+      border-color: rgba(226, 100, 100, 0.7);
+      background: rgba(120, 32, 32, 0.35);
+      color: #fecaca;
+    }
+
+    .lobby-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+
+    .lobby-pill.ready .lobby-dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .lobby-pill.over .lobby-dot {
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+    }
+
+    .lobby-hint {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+      word-break: keep-all;
+    }
+
+    .lobby-hint.ready { color: var(--ok); }
+    .lobby-hint.err { color: var(--danger); }
+
+    .btn-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+      box-shadow: none;
+      transform: none;
+    }
   </style>
 </head>
 <body>
@@ -1183,7 +1263,20 @@
           여러분은 꺼진 등대를 지키는 등대지기들입니다. 폭풍 속에서 방향을 잃고 표류하는 배가 안전하게 항구로 돌아올 수 있도록,
           등대실에 남겨진 설계도와 단서를 따라 고장 난 장치를 고치고 다시 구원의 빛을 밝혀 주세요.
         </p>
-        <button id="btnStart" class="btn-primary" type="button">진행</button>
+        <div class="lobby-box" id="lobbyBox" aria-live="polite">
+          <div class="lobby-row">
+            <div id="lobbyPillA" class="lobby-pill">
+              <span class="lobby-dot" aria-hidden="true"></span>
+              <span id="lobbyCountA">A구역 0명</span>
+            </div>
+            <div id="lobbyPillB" class="lobby-pill">
+              <span class="lobby-dot" aria-hidden="true"></span>
+              <span id="lobbyCountB">B구역 0명</span>
+            </div>
+          </div>
+          <div id="lobbyHint" class="lobby-hint">연동 서버에 연결하는 중입니다…</div>
+        </div>
+        <button id="btnStart" class="btn-primary" type="button" disabled>진행</button>
       </div>
     </section>
 
@@ -1398,18 +1491,7 @@
         <button id="b3Submit" class="btn-primary" type="button">예비전력 가동</button>
         <div id="b3Status" class="status-msg"></div>
 
-        <!-- A구역 ↔ B구역 메일함 연동 테스트 서랍 -->
-        <details class="sync-drawer">
-          <summary><span>A구역 연동 · 테스트</span><span>▾</span></summary>
-          <div class="drawer-body">
-            <div class="sync-readout js-a2-status">A-2 → B 메일함: 대기 중 (비어 있음)</div>
-            <div class="sync-readout js-b2-status">B-2 → A 메일함: 대기 중 (악보 미전송)</div>
-            <div class="btn-row">
-              <button class="btn-sub js-sim-a2" type="button">A-2 완료 (단어 수신)</button>
-              <button class="btn-sub js-reset-sync" type="button">연동 초기화</button>
-            </div>
-          </div>
-        </details>
+        
       </div>
     </section>
 
@@ -1527,12 +1609,6 @@
             <button id="btnRetryB3" class="btn-sub" type="button">B-3 다시 풀기</button>
             <button id="btnBackIntro" class="btn-sub" type="button">처음 화면으로</button>
           </div>
-          <div class="sync-readout js-a2-status">A-2 → B 메일함: 대기 중 (비어 있음)</div>
-          <div class="sync-readout js-b2-status">B-2 → A 메일함: 대기 중 (악보 미전송)</div>
-          <div class="btn-row">
-            <button class="btn-sub js-sim-a2" type="button">A-2 완료 (단어 수신)</button>
-            <button class="btn-sub js-reset-sync" type="button">연동 초기화</button>
-          </div>
         </div>
       </details>
     </section>
@@ -1584,7 +1660,7 @@
       <button id="btnCloseBMailFooter" class="btn-sub" type="button">닫기</button>
     </div>
   </div>
-
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script>
     // =========================================================================
     // [설정 영역] 정답 숫자 조합과 문구는 이 객체만 수정하면 됩니다.
@@ -1614,6 +1690,8 @@
 
       // A구역(index.html)과 공유하는 localStorage 연동 키
       A2_SYNC_KEY: 'souls_anchor_a2_solved',
+      BROKER_URL: 'wss://broker.emqx.io:8084/mqtt',
+      ROOM_CODE: 'souls-anchor-2026-k7m4p9',
       B2_SYNC_KEY: 'souls_anchor_b2_solved',
 
       // A-2 완료 시 B구역 메일함으로 수신될 기본 단어 10개
@@ -1645,7 +1723,6 @@
       if (target) target.classList.add('active');
       window.scrollTo({ top: 0, behavior: 'auto' });
 
-      // 화면 전환 시 메일함 표시 상태 갱신 (B-3 진입 시에만 메일 노출)
       if (typeof renderBMailState === 'function') {
         renderBMailState();
         if (id === 'screen-b3' && a2Solved && !bMailRead) {
@@ -1653,7 +1730,6 @@
         }
       }
 
-      // 등대 모스부호 화면 진입 시 자동 점멸 시작, 이탈 시 즉시 정지
       if (id === 'screen-b-done') {
         startMorseBeacon(true);
       } else if (typeof stopMorseBeacon === 'function') {
@@ -1669,6 +1745,7 @@
     }
 
     document.getElementById('btnStart').addEventListener('click', () => {
+      if (typeof canStartGame === 'function' && !canStartGame()) return;
       ensureAudio();
       playTone(540, 660, 0.08, 0.09, 'triangle');
       showScreen('screen-b1');
@@ -2332,12 +2409,208 @@
       resetB1Lock(false);
       resetB2Breakers(false);
       resetB3Lock(true);
+      clearB2SentSignal();
       showScreen('screen-intro');
     });
 
     // =========================================================================
     // B구역 메일함 연동 (A-2 완료 → B구역 단어 10개 수신 / B-2 완료 → A구역 악보 전송)
     // =========================================================================
+    // =========================================================================
+    // 실시간 연동 (MQTT over WSS + localStorage 백업) · B구역 메일함
+    // =========================================================================
+    const MY_ROLE = 'B';
+    const HEARTBEAT_MS = 4000;
+    const PEER_TTL_MS = 13000;
+    const rawRoomParam = new URLSearchParams(window.location.search).get('room') || '';
+    const ACTIVE_ROOM = rawRoomParam.trim().replace(/[^a-zA-Z0-9_-]/g, '') || CONFIG.ROOM_CODE;
+    const TOPIC_BASE = `souls_anchor/${ACTIVE_ROOM}`;
+    const TOPIC_A2 = `${TOPIC_BASE}/event/a2`;
+    const TOPIC_B2 = `${TOPIC_BASE}/event/b2`;
+    const CLIENT_ID = `${MY_ROLE}-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+    const MY_PRESENCE_TOPIC = `${TOPIC_BASE}/presence/${MY_ROLE}/${CLIENT_ID}`;
+
+    const btnStartEl = document.getElementById('btnStart');
+    const lobbyPillA = document.getElementById('lobbyPillA');
+    const lobbyPillB = document.getElementById('lobbyPillB');
+    const lobbyCountA = document.getElementById('lobbyCountA');
+    const lobbyCountB = document.getElementById('lobbyCountB');
+    const lobbyHint = document.getElementById('lobbyHint');
+
+    const peers = { A: new Map(), B: new Map() };
+    let mqttClient = null;
+    let brokerConnected = false;
+    let heartbeatTimer = null;
+
+    function prunePeers() {
+      const now = Date.now();
+      ['A', 'B'].forEach((role) => {
+        for (const [id, seenAt] of peers[role].entries()) {
+          if (id === CLIENT_ID && brokerConnected) continue;
+          if (now - seenAt > PEER_TTL_MS) peers[role].delete(id);
+        }
+      });
+      if (brokerConnected) peers[MY_ROLE].set(CLIENT_ID, now);
+    }
+
+    function canStartGame() {
+      prunePeers();
+      return brokerConnected && peers.A.size === 1 && peers.B.size === 1;
+    }
+
+    function renderLobbyState() {
+      prunePeers();
+      const countA = peers.A.size;
+      const countB = peers.B.size;
+
+      lobbyCountA.textContent = `A구역 ${countA}명`;
+      lobbyCountB.textContent = `B구역 ${countB}명`;
+
+      lobbyPillA.classList.toggle('ready', countA === 1);
+      lobbyPillA.classList.toggle('over', countA > 1);
+      lobbyPillB.classList.toggle('ready', countB === 1);
+      lobbyPillB.classList.toggle('over', countB > 1);
+
+      const ready = brokerConnected && countA === 1 && countB === 1;
+      btnStartEl.disabled = !ready;
+
+      if (!window.mqtt) {
+        lobbyHint.textContent = '연동 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.';
+        lobbyHint.className = 'lobby-hint err';
+      } else if (!brokerConnected) {
+        lobbyHint.textContent = '연동 서버에 연결하는 중입니다…';
+        lobbyHint.className = 'lobby-hint';
+      } else if (countA > 1 || countB > 1) {
+        lobbyHint.textContent = '각 구역에 정확히 1명씩만 접속해 주세요.';
+        lobbyHint.className = 'lobby-hint err';
+      } else if (!ready) {
+        lobbyHint.textContent = countA === 0 ? 'A구역 참가자를 기다리는 중입니다…' : 'B구역 접속 확인 중입니다…';
+        lobbyHint.className = 'lobby-hint';
+      } else {
+        lobbyHint.textContent = 'A·B구역 모두 준비 완료! 진행 버튼을 눌러 시작하세요.';
+        lobbyHint.className = 'lobby-hint ready';
+      }
+    }
+
+    function publishPresence() {
+      if (!mqttClient || !mqttClient.connected) return;
+      mqttClient.publish(
+        MY_PRESENCE_TOPIC,
+        JSON.stringify({ online: true, role: MY_ROLE, id: CLIENT_ID, hb: Date.now() }),
+        { qos: 0, retain: true }
+      );
+    }
+
+    function clearMyPresence() {
+      if (!mqttClient || !mqttClient.connected) return;
+      try {
+        mqttClient.publish(MY_PRESENCE_TOPIC, '', { qos: 0, retain: true });
+      } catch {
+        // 종료 시점 예외 무시
+      }
+    }
+
+    function publishRetained(topic, payloadObj) {
+      if (!mqttClient || !mqttClient.connected) return;
+      const body = payloadObj ? JSON.stringify(payloadObj) : '';
+      mqttClient.publish(topic, body, { qos: 1, retain: true });
+    }
+
+    function initRealtimeSync() {
+      if (!window.mqtt) {
+        renderLobbyState();
+        return;
+      }
+
+      mqttClient = window.mqtt.connect(CONFIG.BROKER_URL, {
+        clientId: CLIENT_ID,
+        clean: true,
+        keepalive: 20,
+        reconnectPeriod: 2000,
+        connectTimeout: 10000,
+        will: {
+          topic: MY_PRESENCE_TOPIC,
+          payload: '',
+          qos: 1,
+          retain: true
+        }
+      });
+
+      mqttClient.on('connect', () => {
+        brokerConnected = true;
+        peers[MY_ROLE].set(CLIENT_ID, Date.now());
+        mqttClient.subscribe(`${TOPIC_BASE}/presence/+/+`, { qos: 0 });
+        mqttClient.subscribe(TOPIC_A2, { qos: 1 });
+        publishPresence();
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        heartbeatTimer = setInterval(publishPresence, HEARTBEAT_MS);
+        renderLobbyState();
+      });
+
+      mqttClient.on('reconnect', () => {
+        brokerConnected = false;
+        renderLobbyState();
+      });
+
+      mqttClient.on('offline', () => {
+        brokerConnected = false;
+        renderLobbyState();
+      });
+
+      mqttClient.on('close', () => {
+        brokerConnected = false;
+        renderLobbyState();
+      });
+
+      mqttClient.on('message', (topic, message) => {
+        const text = message ? message.toString() : '';
+
+        if (topic.startsWith(`${TOPIC_BASE}/presence/`)) {
+          const parts = topic.split('/');
+          const role = parts[3];
+          const peerId = parts[4];
+          if (role !== 'A' && role !== 'B') return;
+          if (!text) {
+            peers[role].delete(peerId);
+          } else {
+            try {
+              const data = JSON.parse(text);
+              if (data && data.online) peers[role].set(peerId, Date.now());
+            } catch {
+              // 무시
+            }
+          }
+          renderLobbyState();
+          return;
+        }
+
+        if (topic === TOPIC_A2) {
+          if (!text) {
+            a2Solved = false;
+            bMailRead = false;
+            bMailWords = [];
+            bMailWordGrid.innerHTML = '';
+            try { window.localStorage.removeItem(CONFIG.A2_SYNC_KEY); } catch { /* 무시 */ }
+            renderBMailState();
+            return;
+          }
+          try {
+            const data = JSON.parse(text);
+            if (data && data.solved === true) receiveA2Words(data.words, true);
+          } catch {
+            // 무시
+          }
+        }
+      });
+
+      window.addEventListener('pagehide', clearMyPresence);
+      window.addEventListener('beforeunload', clearMyPresence);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') publishPresence();
+      });
+      setInterval(renderLobbyState, 2000);
+    }
+
     const mailBtns = document.querySelectorAll('.mail-btn');
     const mailToasts = document.querySelectorAll('.mail-toast');
     const bMailModal = document.getElementById('bMailModal');
@@ -2346,8 +2619,6 @@
     const bMailDetail = document.getElementById('bMailDetail');
     const bMailItemBtn = document.getElementById('bMailItemBtn');
     const bMailWordGrid = document.getElementById('bMailWordGrid');
-    const a2StatusEls = document.querySelectorAll('.js-a2-status');
-    const b2StatusEls = document.querySelectorAll('.js-b2-status');
 
     let a2Solved = false;
     let bMailRead = false;
@@ -2386,9 +2657,9 @@
       bMailDetail.classList.toggle('active', view === 'detail');
     }
 
-    // 현재 B-3 화면이면서 A-2가 클리어된 경우에만 메일 노출
     function isB3Active() {
-      return document.getElementById('screen-b3')?.classList.contains('active');
+      const el = document.getElementById('screen-b3');
+      return Boolean(el && el.classList.contains('active'));
     }
 
     function isBMailAvailable() {
@@ -2402,15 +2673,6 @@
       mailToasts.forEach((toast) => toast.classList.toggle('show', hasUnread));
       bMailItemBtn.classList.toggle('read', bMailRead);
 
-      const a2Text = a2Solved
-        ? (bMailRead ? 'A-2 → B 메일함: 수신 완료 (확인함)' : 'A-2 → B 메일함: 메일이 도착했습니다')
-        : 'A-2 → B 메일함: 대기 중 (비어 있음)';
-      const b2Text = b2Sent
-        ? 'B-2 → A 메일함: 전송 완료 (악보 도착)'
-        : 'B-2 → A 메일함: 대기 중 (악보 미전송)';
-      a2StatusEls.forEach((el) => { el.textContent = a2Text; });
-      b2StatusEls.forEach((el) => { el.textContent = b2Text; });
-
       if (bMailModal.classList.contains('open')) {
         if (!available) setBMailView('empty');
         else if (bMailEmpty.classList.contains('active')) setBMailView('list');
@@ -2423,51 +2685,51 @@
       try {
         window.localStorage.setItem(CONFIG.B2_SYNC_KEY, 'true');
       } catch {
-        // 스토리지 제한 환경에서는 현재 탭 상태만 유지
+        // 무시
       }
-      window.dispatchEvent(new CustomEvent('b2-solved'));
+      publishRetained(TOPIC_B2, { solved: true, solvedAt: Date.now() });
       renderBMailState();
     }
 
-    function receiveA2Words(words, fromStorage = false) {
-      const wasSolved = a2Solved;
-      a2Solved = true;
-      bMailRead = false;
-      bMailWords = Array.isArray(words) && words.length > 0
-        ? words
-        : shuffleWords(CONFIG.DEFAULT_B_MAIL_WORDS);
-      renderBMailWords();
-
-      if (!wasSolved && isB3Active()) {
-        playMailChime();
-      }
-
-      if (!fromStorage) {
-        try {
-          window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify({
-            solved: true,
-            read: false,
-            solvedAt: Date.now(),
-            words: bMailWords
-          }));
-        } catch {
-          // 스토리지 제한 환경에서는 현재 탭 메모리 상태만 유지
-        }
-      }
-      renderBMailState();
-    }
-
-    function resetMailSync() {
-      a2Solved = false;
-      bMailRead = false;
+    function clearB2SentSignal() {
       b2Sent = false;
-      bMailWords = [];
-      bMailWordGrid.innerHTML = '';
       try {
-        window.localStorage.removeItem(CONFIG.A2_SYNC_KEY);
         window.localStorage.removeItem(CONFIG.B2_SYNC_KEY);
       } catch {
         // 무시
+      }
+      publishRetained(TOPIC_B2, null);
+    }
+
+    function receiveA2Words(words, fromRemote = false) {
+      const wasSolved = a2Solved;
+      a2Solved = true;
+
+      if (!wasSolved || bMailWords.length === 0) {
+        bMailWords = Array.isArray(words) && words.length > 0
+          ? words
+          : shuffleWords(CONFIG.DEFAULT_B_MAIL_WORDS);
+        renderBMailWords();
+      }
+
+      if (!wasSolved) {
+        bMailRead = false;
+        if (isB3Active()) playMailChime();
+      }
+
+      try {
+        window.localStorage.setItem(CONFIG.A2_SYNC_KEY, JSON.stringify({
+          solved: true,
+          read: bMailRead,
+          solvedAt: Date.now(),
+          words: bMailWords
+        }));
+      } catch {
+        // 무시
+      }
+
+      if (!fromRemote) {
+        publishRetained(TOPIC_A2, { solved: true, solvedAt: Date.now(), words: bMailWords });
       }
       renderBMailState();
     }
@@ -2510,17 +2772,7 @@
       if (e.target === bMailModal) closeBMail();
     });
 
-    document.querySelectorAll('.js-sim-a2').forEach((btn) => {
-      btn.addEventListener('click', () => receiveA2Words(null, false));
-    });
-    document.querySelectorAll('.js-reset-sync').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        resetMailSync();
-        playResetPop();
-      });
-    });
-
-    // 다른 탭/창에서 A-2 완료 또는 B-2 상태 변경 수신
+    // 같은 기기 다른 탭 백업 연동
     window.addEventListener('storage', (e) => {
       if (e.key === CONFIG.A2_SYNC_KEY) {
         if (!e.newValue) {
@@ -2535,7 +2787,7 @@
           const payload = JSON.parse(e.newValue);
           if (payload && payload.solved) receiveA2Words(payload.words, true);
         } catch {
-          receiveA2Words(null, true);
+          // 무시
         }
       }
       if (e.key === CONFIG.B2_SYNC_KEY) {
@@ -2544,9 +2796,8 @@
       }
     });
 
-    window.addEventListener('a2-solved', (e) => receiveA2Words(e.detail && e.detail.words, true));
-    window.markA2Solved = (words) => receiveA2Words(words, false);
-    window.resetA2Solved = () => resetMailSync();
+    renderLobbyState();
+    initRealtimeSync();
 
     // =========================================================================
     // PC 테스트용 키보드 단축키 (B-1: 0~9 / B-2: 1~5 / B-3: 1~8)
